@@ -10,7 +10,7 @@ GET = "visualizer_get_render"
 @pytest.mark.parametrize("availability", ["available", "expired", "unavailable"])
 async def test_success_is_distinct_from_availability(api, caplog, availability):
     caplog.set_level(logging.DEBUG)
-    result_url = "/v2/visualizer/objects/signed-token"
+    result_url = "/v2/visualizer/objects/c2lnbmVkLXRva2VuXw==.0123abcdef/"
     server = api(
         lambda _: httpx.Response(
             200,

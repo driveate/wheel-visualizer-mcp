@@ -32,7 +32,7 @@ FIELDS = (
 
 def download_link(link: str, base: str) -> str | None:
     """Keep signed HTTPS links intact. Local storage emits one signed path segment."""
-    if re.fullmatch(r"/v2/visualizer/objects/[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)?", link):
+    if re.fullmatch(r"/v2/visualizer/objects/[A-Za-z0-9_-]+={0,2}(?:[.][A-Za-z0-9_-]+)?/?", link):
         return base + link
     try:
         url = httpx.URL(link)

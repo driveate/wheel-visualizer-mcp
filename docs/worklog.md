@@ -39,3 +39,10 @@ quota warning because a gateway may already have admitted the request.
 Both Python 3.12 and 3.13 passed 66 tests. Ruff lint and formatting passed.
 The registry manifest validated against its declared JSON schema. No live
 checks against production, public package uploads or registry changes.
+
+A clean wheel installation exposed a mismatch between the shortened
+OpenAPI link example and the local storage format. The MCP now accepts
+base64url padding and the final slash in signed object paths. A realistic
+fixture reproduced the failure before the fix. Rebuilt, reinstalled outside
+the checkout and confirmed tool and prompt discovery, then downloaded and
+decoded both original JPEGs using refreshed links without new generation.
