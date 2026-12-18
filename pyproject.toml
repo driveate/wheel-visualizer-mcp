@@ -1,0 +1,39 @@
+[project]
+name = "wheel-visualizer-mcp"
+version = "0.1.0"
+description = "Try a wheel on a car photo or catalog vehicle with Wheel Size Visualizer"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{name = "WHEEL SIZE KZ LLP", email = "info@wheel-size.com"}]
+dependencies = [
+  "fastmcp>=4.0.5,<5",
+  "httpx>=0.28,<0.29",
+  "pydantic>=2.11,<3",
+  "pillow>=11.3",
+]
+
+[project.urls]
+Homepage = "https://developer.wheel-size.com"
+Repository = "https://github.com/driveate/wheel-visualizer-mcp"
+
+[project.scripts]
+wheel-visualizer-mcp = "wheel_visualizer_mcp.server:main"
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "pytest-asyncio>=1.4,<2", "ruff>=0.16.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 108
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
