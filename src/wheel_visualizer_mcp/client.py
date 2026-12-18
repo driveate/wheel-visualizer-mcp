@@ -86,6 +86,11 @@ class Visualizer:
         self.base = os.getenv("VISUALIZER_API_BASE_URL", "https://api.wheel-size.com").rstrip("/")
         self.key = os.getenv("WHEELSIZE_API_KEY", "").strip()
         self.transport = transport
+        self.providers = {
+            provider: os.getenv(f"VISUALIZER_{provider.upper()}_API_KEY", "").strip()
+            for provider in ("openai", "gemini")
+        }
+        self.secrets = (self.key, *self.providers.values())
 
     def client(self) -> httpx.AsyncClient:
         if not self.key:
@@ -112,11 +117,24 @@ class Visualizer:
         job = read_job(response, self.base)
         if job["id"] != public_id:
             raise ToolError("Visualizer returned a different job ID.")
-        return scrub(job, (self.key,))
+        return scrub(job, self.secrets)
 
-    async def create(self, attempt: str, render: Render) -> dict:
+    async def create(
+        self, attempt: str, render: Render, provider: str | None = None, provider_model: str | None = None
+    ) -> dict:
         headers = {"Idempotency-Key": attempt}
+        route = "/v2/visualizer/renders/"
+        if provider:
+            key = self.providers[provider]
+            if not key or not key.isascii() or not key.isprintable():
+                raise ToolError(f"Set VISUALIZER_{provider.upper()}_API_KEY for BYOK. No request sent.")
+            route = "/v2/visualizer/byok/renders/"
+            headers["X-Provider-API-Key"] = key
         payload, files = await asyncio.to_thread(render.payload)
+        if provider:
+            payload["provider"] = provider
+            if provider_model:
+                payload["provider_model"] = provider_model
         body = {"data": payload, "files": files} if files else {"json": payload}
         async with self.client() as client:
             if self.key == "demo-key" and client.base_url.host in ("localhost", "127.0.0.1", "::1"):
@@ -127,9 +145,7 @@ class Visualizer:
                 except (KeyError, httpx.HTTPError):
                     raise ToolError("Local CSRF setup failed. No render was sent.") from None
             try:
-                response = await client.post(
-                    "/v2/visualizer/renders/", params={"user_key": self.key}, headers=headers, **body
-                )
+                response = await client.post(route, params={"user_key": self.key}, headers=headers, **body)
                 job = read_job(response, self.base)
             except (httpx.HTTPError, httpx.InvalidURL, ToolError) as exc:
                 reason = str(exc) if isinstance(exc, ToolError) else "Delivery unknown."
@@ -138,4 +154,4 @@ class Visualizer:
                     f"If the reply was lost, contact support with Idempotency-Key {attempt}."
                 ) from None
         job.update(idempotency_key=attempt, reused=response.status_code == 200)
-        return scrub(job, (self.key,))
+        return scrub(job, self.secrets)

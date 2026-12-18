@@ -8,3 +8,6 @@ key isolation. Treat gateway errors as potentially quota-consuming.
 - #70 · 013cbfe. Added package and status lookup. Twelve registered-tool
   tests passed, including expired results, rejection, redaction and HTTP
   redirects. Next, implement the two creation paths and check stdio.
+- #71 · URL, mixed and local uploads now use the Included POST. The local
+  demo identity fetches a CSRF cookie on loopback only. All 36 tests
+  passed. Local stdio submitted one Economy photo request.
