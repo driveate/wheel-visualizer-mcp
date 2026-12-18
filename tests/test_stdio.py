@@ -1,0 +1,45 @@
+"""Verify what a real client discovers through the installed executable."""
+
+import json
+import shutil
+
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
+
+
+async def test_stdio_inventory_and_workflows(tmp_path):
+    log = tmp_path / "server.log"
+    secret = "synthetic-private-key-01823"
+    env = {"WHEELSIZE_API_KEY": secret, "VISUALIZER_GEMINI_API_KEY": secret}
+    async with Client(
+        StdioTransport(shutil.which("wheel-visualizer-mcp"), [], env=env, log_file=log)
+    ) as client:
+        tools = {t.name: t for t in await client.list_tools()}
+        assert set(tools) == {
+            "visualizer_create_render",
+            "visualizer_create_render_byok",
+            "visualizer_get_render",
+        }
+        for name, tool in tools.items():
+            readonly = name == "visualizer_get_render"
+            assert tool.annotations.read_only_hint == readonly
+            assert tool.annotations.idempotent_hint == readonly
+            schema = json.dumps(tool.input_schema)
+            assert "api_key" not in schema.lower()
+            assert secret not in schema
+        prompts = {p.name for p in await client.list_prompts()}
+        assert prompts == {"wheel_try_on", "compare_wheels"}
+        for name in prompts:
+            prompt = await client.get_prompt(name, {})
+            text = prompt.messages[0].content.text
+            assert "visualizer_get_render" in text and "quota" in text and "fitment" in text
+        invalid = await client.call_tool(
+            "visualizer_create_render_byok",
+            {"provider": "gemini", "provider_key": secret, "render": {}},
+            raise_on_error=False,
+        )
+        assert invalid.is_error and secret not in str(invalid.content)
+        snapshot = await client.read_resource("config://status")
+        assert secret not in snapshot[0].text
+        assert json.loads(snapshot[0].text)["provider_keys"]["gemini"] is True
+    assert secret not in log.read_text()

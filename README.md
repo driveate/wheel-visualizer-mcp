@@ -1,1 +1,143 @@
 # Wheel Visualizer MCP
+
+Preview a wheel design on a car photo or a Wheel Size catalog vehicle.
+The server runs locally over stdio. Creating a preview sends the chosen
+photos or links to Wheel Size and may incur generation charges. Results
+are illustrations. Use Wheel Fitment separately to check compatibility.
+
+## Run from a checkout
+
+Requires Python 3.12+, uv and an application with Visualizer access. This
+checkout builds version 0.1.0. The registry files describe a future release.
+
+```sh
+uv sync --frozen
+uv run --frozen wheel-visualizer-mcp
+```
+
+The second command waits for a client on stdin. In an MCP host, set the
+following server configuration with the absolute path to the checkout.
+Inject environment variables through your host's secret settings. If the
+host starts without your shell environment, configure them there explicitly.
+
+```json
+{
+  "mcpServers": {
+    "wheel-visualizer": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/wheel-visualizer-mcp", "run", "--frozen", "wheel-visualizer-mcp"]
+    }
+  }
+}
+```
+
+| Environment variable | Use |
+|---|---|
+| `WHEELSIZE_API_KEY` | Wheel Size application key shared with Fitment. Required for all API calls. |
+| `VISUALIZER_OPENAI_API_KEY` | Optional. Sent only for explicit OpenAI BYOK creation. |
+| `VISUALIZER_GEMINI_API_KEY` | Optional. Sent only for explicit Gemini BYOK creation. |
+| `VISUALIZER_IMAGE_DIR` | Optional absolute path to a dedicated folder of approved photos. Without it local upload is disabled. |
+| `VISUALIZER_API_BASE_URL` | Trusted API origin. Defaults to `https://api.wheel-size.com`. Override only for testing. |
+
+The `config://status` resource reports configuration presence without
+contacting the API. It cannot verify a subscription or a provider key.
+Never paste credentials into a prompt. Anyone able to use creation tools can
+spend quota and send images from the configured folder. Keep unrelated files
+elsewhere and enable per-call approval in the host for both create tools.
+Local uploads send original bytes, which may include metadata.
+
+## Make a preview
+
+Use the `wheel_try_on` prompt or ask the agent directly. For example,
+“Use my car.jpg and rim.webp for one Economy preview on my plan.”
+For `compare_wheels`, specify the exact designs to compare. Each design
+requires a separate request. A common source photo keeps the scene closer
+across images than separately generated catalog vehicles.
+
+| Tool | Operation |
+|---|---|
+| `visualizer_create_render` | One included POST, billed to the Wheel Size plan. |
+| `visualizer_create_render_byok` | One BYOK POST. Your provider bills generation. Uses the BYOK quota. |
+| `visualizer_get_render` | One status GET with the original application key. No creation quota. |
+
+Save a unique, non-secret `idempotency_key` **before** starting each
+requested attempt. Here are sample arguments for the included tool. Replace
+the example IDs, URLs and paths with your own.
+
+```json
+{
+  "idempotency_key": "try-on-8c61bdf0-b005-4499-a384-c864961ad1ef",
+  "render": {
+    "wheel": {"path": "rim.webp"},
+    "vehicle": {"path": "car.jpg"},
+    "custom_instructions": "Use a satin black wheel finish."
+  }
+}
+```
+
+For a catalog car you may use `ws_list_generations` in the optional
+[Wheel Size MCP](https://github.com/driveate/wheel-size-mcp) to get slugs.
+Use make and model with exactly one of year or generation. Specify body
+when multiple choices match. Region and modification can refine a selection.
+Only catalog vehicles take color and angle.
+
+```json
+{
+  "idempotency_key": "catalog-44643fdd-1602-49c5-865d-8991ff9453e2",
+  "render": {
+    "wheel": {"url": "https://images.example.org/wheel.jpg"},
+    "vehicle": {
+      "make": "audi", "model": "q8", "generation": "991d912445",
+      "body": "5a23ed9882", "color": "blue", "angle": "side"
+    },
+    "quality": "economy"
+  }
+}
+```
+
+For BYOK, use `visualizer_create_render_byok` with the same shape and add
+`"provider": "gemini"` or `"provider": "openai"` alongside `render`.
+Optional `provider_model` selects a provider model. Leave it out to use
+the service default. The two billing modes never switch automatically.
+
+- Each photo can be a public HTTP(S) URL or a path relative to the photo
+  directory. Use JPEG, PNG or WebP up to 3,000,000 bytes and 50 megapixels.
+  The API fetches URLs. The MCP does not fetch user-supplied links.
+- Quality defaults to `economy` for both inputs in this MCP. Set `full`
+  explicitly for higher quality. Styling instructions allow 500 characters.
+- Every admitted POST consumes quota, even if it returns a previous job
+  (`reused: true`) or the service later rejects the request. The MCP sends
+  one POST per invocation. On a lost response, give support the attempt ID.
+  Do not retry automatically. To intentionally generate again, set
+  `render.force_regenerate` to true and supply a fresh attempt ID.
+- Pass the returned `id` as `public_id` to `visualizer_get_render`.
+  Check queued or processing jobs every few seconds. On failure, inspect
+  `error` and validation reasons. On success, use the temporary
+  `image_url` privately while `availability` is `available`. Another GET
+  can refresh the link. An expired or unavailable job can still be
+  successful. Historical cost estimates may be absent.
+
+## Verification
+
+```sh
+uv sync --frozen --dev
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest -q
+uv build
+```
+
+Tests use a mock API and a real stdio subprocess. The paid local check is
+separate. With the Wheel Visualizer Docker demo on loopback port 8099 and
+an active provider budget, run the following only if one new Economy job
+is authorized. Omitting `--vehicle` selects a catalog Audi Q8. Add
+`--byok openai` or `--byok gemini` only to bill that provider account.
+
+```sh
+uv run python scripts/local_smoke.py --images /path/to/approved-photos \
+  --wheel rim.webp --vehicle car.jpg --accept-one-paid-render
+```
+
+[Contract](docs/spec.md) · [Architecture](docs/adr/0001-independent-mcp.md) · [Verification](docs/worklog.md)
+
+<!-- mcp-name: io.github.driveate/wheel-visualizer-mcp -->

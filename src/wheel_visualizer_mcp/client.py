@@ -3,12 +3,13 @@
 import asyncio
 import logging
 import os
-from urllib.parse import unquote_plus, urljoin, urlsplit
+import re
+from urllib.parse import unquote_plus
 
 import httpx
 from fastmcp.exceptions import ToolError
 
-from .inputs import Render
+from .inputs import JOB_ID_PATTERN, Render
 
 # httpx logs the complete URL (including user_key) at INFO.
 logging.getLogger("httpx").addFilter(lambda record: "user_key=" not in record.getMessage())
@@ -29,29 +30,42 @@ FIELDS = (
 )
 
 
+def download_link(link: str, base: str) -> str | None:
+    """Keep signed HTTPS links intact. Local storage emits one signed path segment."""
+    if re.fullmatch(r"/v2/visualizer/objects/[A-Za-z0-9_-]+(?:[.][A-Za-z0-9_-]+)?", link):
+        return base + link
+    try:
+        url = httpx.URL(link)
+    except httpx.InvalidURL:
+        return None
+    if url.scheme == "https" and url.host and not url.userinfo and not any(c.isspace() for c in link):
+        return link
+    return None
+
+
 def project(data: dict, base: str) -> dict:
     result = {k: data[k] for k in FIELDS if k in data and not isinstance(data[k], (dict, list))}
     for key in ("photo_validation", "wheel_validation", "prompt_validation", "error"):
         block = data.get(key)
         if isinstance(block, dict):
             fields = ("code", "message") if key == "error" else ("status", "reason")
-            result[key] = {k: block[k][:500] for k in fields if isinstance(block.get(k), str)}
+            result[key] = {k: block[k] for k in fields if isinstance(block.get(k), str)}
     result["image_url"] = None
     link = data.get("image_url")
     if data["status"] == "succeeded" and data.get("availability") == "available" and isinstance(link, str):
-        if link.startswith("/v2/visualizer/objects/"):
-            link = urljoin(base, link)
-        if link.startswith(("https://", "http://")):
-            result["image_url"] = link
+        result["image_url"] = download_link(link, base)
     return result
 
 
-def scrub(value, secrets: tuple[str, ...]):
+def scrub(value, secrets: tuple[str, ...], field: str = ""):
     if isinstance(value, dict):
-        return {k: scrub(v, secrets) for k, v in value.items()}
+        return {k: scrub(v, secrets, k) for k, v in value.items()}
     if isinstance(value, str):
         if any(key and (key in value or key in unquote_plus(value)) for key in secrets):
             return "[redacted]"
+        # Check the original string before truncating so partial keys cannot leak.
+        if field != "image_url":
+            return value[:500]
     return value
 
 
@@ -69,7 +83,7 @@ def read_job(response: httpx.Response, base: str) -> dict:
         raise ToolError(f"Visualizer HTTP {code}. {hint}")
     try:
         data = response.json()["data"]
-        if isinstance(data["id"], str) and data["status"] in (
+        if re.fullmatch(JOB_ID_PATTERN, data["id"]) and data["status"] in (
             "queued",
             "processing",
             "succeeded",
@@ -90,14 +104,24 @@ class Visualizer:
             provider: os.getenv(f"VISUALIZER_{provider.upper()}_API_KEY", "").strip()
             for provider in ("openai", "gemini")
         }
-        self.secrets = (self.key, *self.providers.values())
+        self.demo_csrf = os.getenv("VISUALIZER_LOCAL_CSRF_TOKEN", "")
+        self.secrets = (self.key, self.demo_csrf, *self.providers.values())
 
     def client(self) -> httpx.AsyncClient:
         if not self.key:
             raise ToolError("Set WHEELSIZE_API_KEY for an application with Visualizer access.")
-        origin = urlsplit(self.base)
-        if origin.scheme != "https" and origin.hostname not in ("localhost", "127.0.0.1", "::1"):
-            raise ToolError("Use HTTPS for VISUALIZER_API_BASE_URL outside localhost.")
+        try:
+            origin = httpx.URL(self.base)
+        except httpx.InvalidURL:
+            raise ToolError("Check VISUALIZER_API_BASE_URL.") from None
+        local = origin.scheme == "http" and origin.host in ("localhost", "127.0.0.1", "::1")
+        if (
+            (origin.scheme != "https" and not local)
+            or not origin.host
+            or origin.userinfo
+            or (origin.path != "/" or origin.fragment or origin.query)
+        ):
+            raise ToolError("Use a trusted HTTPS origin for VISUALIZER_API_BASE_URL or HTTP loopback.")
         return httpx.AsyncClient(
             base_url=self.base,
             transport=self.transport,
@@ -107,6 +131,8 @@ class Visualizer:
         )
 
     async def get(self, public_id: str) -> dict:
+        if not re.fullmatch(JOB_ID_PATTERN, public_id):
+            raise ToolError("Use the job ID from the create response.")
         try:
             async with self.client() as client:
                 response = await client.get(
@@ -138,12 +164,11 @@ class Visualizer:
         body = {"data": payload, "files": files} if files else {"json": payload}
         async with self.client() as client:
             if self.key == "demo-key" and client.base_url.host in ("localhost", "127.0.0.1", "::1"):
-                # Only Django DEBUG requires a CSRF cookie for the local demo identity.
-                try:
-                    await client.get("/v2/visualizer/openapi/")
-                    headers["X-CSRFToken"] = client.cookies["csrftoken"]
-                except (KeyError, httpx.HTTPError):
-                    raise ToolError("Local CSRF setup failed. No render was sent.") from None
+                # Test harness supplies the local DEBUG cookie. No discovery call here.
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", self.demo_csrf):
+                    raise ToolError("Use the local smoke script to initialize the demo CSRF token.")
+                client.cookies.set("csrftoken", self.demo_csrf)
+                headers["X-CSRFToken"] = self.demo_csrf
             try:
                 response = await client.post(route, params={"user_key": self.key}, headers=headers, **body)
                 job = read_job(response, self.base)
@@ -151,7 +176,8 @@ class Visualizer:
                 reason = str(exc) if isinstance(exc, ToolError) else "Delivery unknown."
                 raise ToolError(
                     f"{reason} This POST may have used quota. Do not retry automatically. "
-                    f"If the reply was lost, contact support with Idempotency-Key {attempt}."
+                    "If the reply was lost, contact support with Idempotency-Key "
+                    f"{scrub(attempt, self.secrets)}."
                 ) from None
         job.update(idempotency_key=attempt, reused=response.status_code == 200)
         return scrub(job, self.secrets)

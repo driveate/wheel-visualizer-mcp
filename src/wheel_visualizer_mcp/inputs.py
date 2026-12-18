@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, field_v
 
 from .uploads import upload
 
+JOB_ID_PATTERN = r"^[A-Za-z0-9_-]{22}$"
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,100}$")]
 Attempt = Annotated[
     str,
@@ -78,7 +79,10 @@ class Render(Input):
     vehicle: CatalogVehicle | PhotoURL | LocalPhoto
     quality: Literal["economy", "full"] = "economy"
     custom_instructions: str | None = Field(
-        None, max_length=500, description="Optional styling preferences."
+        None,
+        max_length=500,
+        pattern=r"^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f\uFFFE\uFFFF]*$",
+        description="Optional styling preferences.",
     )
     force_regenerate: bool = Field(
         False, description="Only for a requested fresh generation with a new ID."

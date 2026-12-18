@@ -124,14 +124,90 @@ async def test_local_debug_csrf_for_docker(api, monkeypatch):
     monkeypatch.setenv("VISUALIZER_API_BASE_URL", "http://127.0.0.1:8099")
     monkeypatch.setenv("WHEELSIZE_API_KEY", "demo-key")
 
+    monkeypatch.setenv("VISUALIZER_LOCAL_CSRF_TOKEN", "test-token")
+
     def debug(request):
-        if request.method == "GET":
-            assert request.url.path == "/v2/visualizer/openapi/" and not request.url.query
-            return httpx.Response(200, headers={"Set-Cookie": "csrftoken=test-token; Path=/"})
+        assert request.method == "POST"
         assert request.headers["X-CSRFToken"] == "test-token"
         assert request.headers["Cookie"] == "csrftoken=test-token"
         assert request.url.params["user_key"] == "demo-key"
         return httpx.Response(202, json={"data": {"id": JOB, "status": "queued"}})
 
     await api(debug).call_tool(CREATE, inputs())
-    assert len(api.requests) == 2
+    assert len(api.requests) == 1
+
+
+@pytest.mark.parametrize("job_id", ["", "by-idempotency", "../not-an-id"])
+async def test_unusable_id_is_a_lost_post_response(api, job_id):
+    server = api(lambda _: httpx.Response(202, json={"data": {"id": job_id, "status": "queued"}}))
+    with pytest.raises(ToolError, match=ATTEMPT):
+        await server.call_tool(CREATE, inputs())
+    assert len(api.requests) == 1
+
+
+async def test_photo_urls_preserve_signed_strings_and_full_quality(api):
+    vehicle = {"url": "https://example.org/test.jpg?x=abc%2Fdef%3D&y=A+B"}
+    server = api(lambda _: httpx.Response(202, json={"data": {"id": JOB, "status": "queued"}}))
+    await server.call_tool(CREATE, inputs(vehicle=vehicle, quality="full"))
+    (req,) = api.requests
+    assert json.loads(req.content) == {
+        "vehicle_image_url": vehicle["url"],
+        "wheel_image_url": WHEEL["url"],
+        "quality": "full",
+    }
+
+
+async def test_year_and_optional_catalog_fields(api):
+    car = {
+        "make": "audi",
+        "model": "q8",
+        "year": 2019,
+        "modification": "m1",
+        "region": "eudm",
+        "angle": "side",
+    }
+    server = api(lambda _: httpx.Response(202, json={"data": {"id": JOB, "status": "queued"}}))
+    await server.call_tool(CREATE, inputs(vehicle=car, custom_instructions="A" * 500))
+    (req,) = api.requests
+    assert json.loads(req.content) == {
+        **car,
+        "wheel_image_url": WHEEL["url"],
+        "quality": "economy",
+        "custom_instructions": "A" * 500,
+    }
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"custom_instructions": "a" * 501}, {"force_regenerate": "false"}, {"custom_instructions": "A\x00B"}],
+)
+async def test_invalid_styling_or_regeneration_flag(api, options):
+    from fastmcp.exceptions import ValidationError
+
+    server = api(lambda _: pytest.fail("Unexpected POST"))
+    with pytest.raises(ValidationError):
+        await server.call_tool(CREATE, inputs(**options))
+    assert not api.requests
+
+
+async def test_missing_credentials_and_disabled_uploads(api, monkeypatch):
+    server = api(lambda _: pytest.fail("Unexpected POST"))
+    with pytest.raises(ToolError, match="VISUALIZER_IMAGE_DIR"):
+        await server.call_tool(CREATE, inputs(wheel={"path": "file.jpg"}))
+    monkeypatch.delenv("WHEELSIZE_API_KEY")
+    server = api(lambda _: pytest.fail("Unexpected POST"))
+    with pytest.raises(ToolError, match="WHEELSIZE_API_KEY"):
+        await server.call_tool(CREATE, inputs())
+    assert not api.requests
+
+
+async def test_malformed_body_still_reports_attempt_and_quota(api):
+    server = api(
+        lambda _: httpx.Response(
+            202, headers={"Content-Type": "application/json; charset=bogus"}, content=b'{ "data":'
+        )
+    )
+    with pytest.raises(ToolError, match=ATTEMPT) as exc:
+        await server.call_tool(CREATE, inputs())
+    assert "quota" in str(exc.value)
+    assert len(api.requests) == 1

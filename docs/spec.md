@@ -28,6 +28,8 @@ on a Django checkout, Fitment MCP, TiresVote MCP, database or local worker.
    where present. Distinguish succeeded from available. No fitment verdicts.
 5. Include guided try-on and comparison prompts. Document setup, costs,
    independent use and optional cooperation with wheel-size-mcp.
+   As in TiresVote, config://status reports local key presence only and
+   whether an image directory is configured. It performs no API operation.
    Ship source and wheel builds with metadata. Publication is a separate step.
 
 ## Acceptance

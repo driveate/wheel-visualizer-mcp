@@ -1,0 +1,20 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.driveate/wheel-visualizer-mcp",
+  "title": "Wheel Size Visualizer",
+  "description": "Preview wheels on a car photo or a Wheel Size catalog vehicle. Creating a preview uses plan quota.",
+  "repository": {"url": "https://github.com/driveate/wheel-visualizer-mcp", "source": "github"},
+  "version": "0.1.0",
+  "packages": [{
+    "registryType": "pypi",
+    "identifier": "wheel-visualizer-mcp",
+    "version": "0.1.0",
+    "transport": {"type": "stdio"},
+    "environmentVariables": [
+      {"name": "WHEELSIZE_API_KEY", "description": "Wheel Size application with Visualizer access", "isRequired": true, "isSecret": true, "format": "string"},
+      {"name": "VISUALIZER_OPENAI_API_KEY", "description": "Optional OpenAI key for explicit BYOK renders", "isRequired": false, "isSecret": true, "format": "string"},
+      {"name": "VISUALIZER_GEMINI_API_KEY", "description": "Optional Gemini key for explicit BYOK renders", "isRequired": false, "isSecret": true, "format": "string"},
+      {"name": "VISUALIZER_IMAGE_DIR", "description": "Optional dedicated folder for photo uploads", "isRequired": false, "isSecret": false, "format": "string"}
+    ]
+  }]
+}
