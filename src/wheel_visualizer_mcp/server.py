@@ -6,6 +6,9 @@ from fastmcp import FastMCP
 from pydantic import Field
 
 from .client import Visualizer
+from .inputs import Attempt, Render
+
+PAID = {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}
 
 
 def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastMCP:
@@ -20,6 +23,14 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         Use image_url only while available. A successful job can expire. GET refreshes valid links.
         """
         return await api.get(public_id)
+
+    @mcp.tool(annotations=PAID)
+    async def visualizer_create_render(idempotency_key: Attempt, render: Render) -> dict:
+        """Create one preview on the Wheel Size plan, only on explicit request.
+        Each admitted POST including reuse consumes quota. Save the attempt ID first.
+        Never retry automatically. Use visualizer_get_render with the returned id.
+        """
+        return await api.create(idempotency_key, render)
 
     return mcp
 
