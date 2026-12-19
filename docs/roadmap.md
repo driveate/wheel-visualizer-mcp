@@ -5,7 +5,7 @@
 добавляет проверку по каталогу. Браузер помогает работать с магазинами.
 Владельцу автомобиля не нужно знать идентификаторы и параметры API.
 
-## План разработки
+## Реализовано локально в 0.4.0
 
 | Этап | Что пользователь сможет сделать |
 | --- | --- |
@@ -18,6 +18,16 @@
 | 0.3 · 1 | Вернуться к истории, сохранить понравившиеся варианты и JPEG. |
 | 0.3 · 2 | Сохранить автомобиль в гараже и обращаться к нему по имени. |
 | 0.4 · 1 | Выбрать конкретное исполнение диска из карточки магазина и примерить его. |
+
+## Спецификации и задачи
+
+| Спецификация | Этап в GitHub | Подзадачи |
+| --- | --- | --- |
+| [Ожидание и превью](specs/wait-for-render.md) | [#74](https://github.com/driveate/ws-wheel-visualizer/issues/74) | #75, #76 |
+| [Подготовка снимков и коллажи](specs/photos-and-comparison.md) | [#77](https://github.com/driveate/ws-wheel-visualizer/issues/77) | #78, #79 |
+| [Fitment, оформление и выбор Full](specs/guided-choices.md) | [#80](https://github.com/driveate/ws-wheel-visualizer/issues/80) | #81, #82, #83 |
+| [История, экспорт и гараж](specs/local-library.md) | [#84](https://github.com/driveate/ws-wheel-visualizer/issues/84) | #85, #86, #87 |
+| [Карточки магазинов](specs/store-links.md) | [#88](https://github.com/driveate/ws-wheel-visualizer/issues/88) | #89, #90 |
 
 ## Согласованные правила
 

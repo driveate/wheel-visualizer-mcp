@@ -1,4 +1,6 @@
-# Wheel Visualizer MCP 0.1 · 2026-12-19
+# Wheel Visualizer MCP · 2026-12-19
+
+## 0.1 · Original release
 
 Tracking issue driveate/ws-wheel-visualizer#69. The API contract and
 non-production examples were checked against the service code. Gemini
@@ -115,3 +117,53 @@ No new renders or releases.
 - #90. The store prompt delegates the requested listing to a browser-capable host
   and falls back to direct photos. Reviewed variant selection, handling of untrusted
   listing text and payment boundaries with Gemini Neon. The MCP performs no scraping.
+
+## 0.4.0 · Verification and review
+
+The [roadmap](roadmap.md) links five local specs to the five GitHub parent issues.
+Verified the twelve child links. The issues remain open pending publication of the code.
+
+Gemini Neon contributed five design consultations and ten focused reviews across
+the 0.2–0.4 changes. The final reviews caught missing variant context on shared
+photos, query-based product IDs lost with tracking data, and raw filesystem
+errors when the library became inaccessible. Reproduced all three cases and
+added regressions. The shop preserves recognized product IDs, while a URL on
+the same path as the listing requires a separate direct photo. Waiting keeps
+one timeout budget including the JPEG. If the image misses that deadline,
+the client can still open the link or request a preview by ID.
+
+- Python 3.12.12 and 3.13.12 each passed 147 tests. Ruff lint, formatting,
+  lockfile and package metadata checks passed. Both fresh wheel installations
+  passed the 15 stdio and loopback tests included in that suite.
+- The store-to-export test used a synthetic listing and loopback service.
+  One POST created the job. After restarting the client, two GETs refreshed
+  and saved the favorite. Removing its history record preserved the JPEG.
+- An installed 0.4.0 client reopened both existing demo results by ID.
+  The two inline previews decoded as 1024 × 683 JPEGs. No new paid renders.
+- Store browsing and Fitment are host workflows. Live end-to-end checks
+  with a store and Fitment, production verification and release remain separate.
+
+## Standards
+
+No documented violations. Fitment remains external. Preflight, waiting,
+comparison and product selection cannot create jobs. Two design observations
+came up during review.
+
+- `Library.connection` combined file checks, SQLite setup and transactions.
+  File validation now lives in `_database_file`. Table setup stays with
+  connection management to preserve a single transaction boundary.
+- The server instructions and prompts repeat payment guidance. Each is also
+  read independently by clients, so both still state the quota rules.
+
+## Spec
+
+- The store options initially excluded the photos requested in the
+  [store scenarios](specs/store-links.md). They now show available direct
+  photos and prices. Shared photos identify every matching option.
+- A photo could be ready with incomplete rim data. The result now lists
+  missing fields, including offset and center bore. The store prompt waits
+  for all five fields before handing off to Fitment.
+- The [base contract](spec.md) now explicitly allows the opt-in SQLite
+  [local library](specs/local-library.md). Default operation remains stateless.
+
+Standards found zero violations and two design observations, chiefly connection responsibilities. Spec found three gaps, chiefly incomplete Fitment inputs. All three are resolved.
