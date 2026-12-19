@@ -59,6 +59,7 @@ across images than separately generated catalog vehicles.
 | `visualizer_create_render` | One included POST, billed to the Wheel Size plan. |
 | `visualizer_create_render_byok` | One BYOK POST. Your provider bills generation. Uses the BYOK quota. |
 | `visualizer_get_render` | One status GET with the original application key. No creation quota. |
+| `visualizer_wait_for_render` | Wait up to 30 seconds for an existing ID. Resume with the same ID. |
 
 Save a unique, non-secret `idempotency_key` **before** starting each
 requested attempt. Here are sample arguments for the included tool. Replace

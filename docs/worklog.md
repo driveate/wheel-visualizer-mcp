@@ -60,3 +60,9 @@ The local demo script accepts `--job-id` for one status lookup and an
 optional JPEG download. Both original results decoded at 1536 × 1024.
 Only the loopback fixture received creation requests during this follow-up.
 No new renders or releases.
+
+## 0.2 · Wait for a preview in chat
+
+[Spec #74](specs/wait-for-render.md) · [Tracker](https://github.com/driveate/ws-wheel-visualizer/issues/74)
+- #75. Added read-only waiting with a single deadline, state transitions, resumable timeout
+  and unchanged single GET. Ten focused checks passed, including a stalled GET and stdio.
