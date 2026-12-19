@@ -8,11 +8,12 @@ import httpx
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ValidationError
 from fastmcp.server.middleware import Middleware
+from fastmcp.tools import ToolResult
 from pydantic import Field
 
 from .client import Visualizer
 from .inputs import JOB_ID_PATTERN, Attempt, Render
-from .results import wait_for_job
+from .results import wait_result
 
 PAID = {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}
 
@@ -79,10 +80,12 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         public_id: Annotated[str, Field(pattern=JOB_ID_PATTERN)],
         ctx: Context,
         timeout_seconds: Annotated[int, Field(strict=True, ge=1, le=120)] = 30,
-    ) -> dict:
-        """Wait for an existing job. On timeout resume with the same ID. Never creates a job."""
+        include_preview: Annotated[bool, Field(strict=True)] = True,
+    ) -> ToolResult:
+        """Wait for an existing job and show a JPEG preview and temporary link when available.
+        On timeout resume with the same ID. Set include_preview=false for status only. No creation."""
         deadline = asyncio.get_running_loop().time() + timeout_seconds
-        return await wait_for_job(api, public_id, deadline, ctx)
+        return await wait_result(api, public_id, deadline, ctx, include_preview)
 
     @mcp.tool(annotations=PAID)
     async def visualizer_create_render(idempotency_key: Attempt, render: Render) -> dict:

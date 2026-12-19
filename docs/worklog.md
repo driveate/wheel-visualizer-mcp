@@ -66,3 +66,8 @@ No new renders or releases.
 [Spec #74](specs/wait-for-render.md) · [Tracker](https://github.com/driveate/ws-wheel-visualizer/issues/74)
 - #75. Added read-only waiting with a single deadline, state transitions, resumable timeout
   and unchanged single GET. Ten focused checks passed, including a stalled GET and stdio.
+- #76. Added a bounded preview and a text fallback with the original temporary link.
+  Both existing demo jobs returned decodable 1024 × 683 previews via stdio.
+  Gemini Neon suggested checking Content-Length before streaming. A regression
+  test reproduced the unnecessary read and passed after the fix. The size limit
+  also applies when no length is declared. No new generation.

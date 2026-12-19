@@ -120,3 +120,21 @@ async def test_explicit_creation_still_sends_one_post_to_demo(demo, monkeypatch,
         ("GET", STATUS),
         ("GET", OBJECT),
     ]
+
+
+async def test_chat_preview_with_installed_cli(demo, capfd):
+    import base64
+
+    from PIL import Image
+
+    _, requests = demo
+    async with local_smoke.demo_client() as client:
+        result = await client.call_tool("visualizer_wait_for_render", {"public_id": JOB})
+    assert requests == [("GET", STATUS), ("GET", OBJECT)]
+    text, picture = result.content
+    assert OBJECT in text.text and result.structured_content["preview"] == "included"
+    assert picture.mime_type == "image/jpeg"
+    with Image.open(io.BytesIO(base64.b64decode(picture.data))) as jpeg:
+        jpeg.load()
+        assert jpeg.size == (12, 8)
+    assert OBJECT not in capfd.readouterr().err

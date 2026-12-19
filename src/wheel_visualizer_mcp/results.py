@@ -1,10 +1,15 @@
 """Follow an existing render using the caller's time budget."""
 
 import asyncio
+import json
 
 from fastmcp import Context
+from fastmcp.exceptions import ToolError
+from fastmcp.tools import ToolResult
+from fastmcp.utilities.types import Image
 
 from .client import Visualizer
+from .images import encode_jpeg, result_image
 
 
 async def wait_for_job(api: Visualizer, public_id: str, deadline: float, ctx: Context) -> dict:
@@ -23,3 +28,21 @@ async def wait_for_job(api: Visualizer, public_id: str, deadline: float, ctx: Co
                 await asyncio.sleep(3)
     except TimeoutError:
         return {**job, "timed_out": True}
+
+
+async def wait_result(
+    api: Visualizer, public_id: str, deadline: float, ctx: Context, preview: bool
+) -> ToolResult:
+    job = await wait_for_job(api, public_id, deadline, ctx)
+    blocks = []
+    job["preview"] = "skipped"
+    if preview and job.get("image_url") and not job["timed_out"]:
+        try:
+            async with asyncio.timeout_at(deadline):
+                thumb = await result_image(api, job, 1024)
+                data = await asyncio.to_thread(encode_jpeg, thumb)
+                blocks.append(Image(data=data, format="jpeg"))
+                job["preview"] = "included"
+        except (ToolError, TimeoutError):
+            job["preview"] = "unavailable"
+    return ToolResult(content=[json.dumps(job, ensure_ascii=False), *blocks], structured_content=job)

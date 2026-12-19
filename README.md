@@ -61,6 +61,15 @@ across images than separately generated catalog vehicles.
 | `visualizer_get_render` | One status GET with the original application key. No creation quota. |
 | `visualizer_wait_for_render` | Wait up to 30 seconds for an existing ID. Resume with the same ID. |
 
+Pass the returned job ID as `public_id` to `visualizer_wait_for_render`.
+It checks every three seconds and reports changes to clients that support
+progress. Use `timeout_seconds` between 1 and 120. If `timed_out` is true,
+continue with the same ID. A missing status means the first GET timed out.
+The tool returns a JPEG preview up to 1024 pixels and the temporary original
+link when available. Use `include_preview=false` for metadata only.
+If the preview fails, use the link privately. Only local service objects and
+signed S3 results can be fetched automatically, up to 12 MB and 25 megapixels.
+
 Save a unique, non-secret `idempotency_key` **before** starting each
 requested attempt. Here are sample arguments for the included tool. Replace
 the example IDs, URLs and paths with your own.
