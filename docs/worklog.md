@@ -83,3 +83,9 @@ No new renders or releases.
   confirmed that opaque RGBA photos and transparent cutouts use different formats.
 - #79. Added an in-memory contact sheet and a tile-to-job mapping. Original photos
   stay unnumbered. Nineteen comparison, stdio and local smoke tests passed.
+
+## 0.2 · Choosing a variant
+
+[Spec #80](specs/guided-choices.md) · [Tracker](https://github.com/driveate/ws-wheel-visualizer/issues/80)
+- #81. Added the optional Fitment handoff, exact trim matching, an undocumented-result
+  path and an illustration-only path. Tested discovery and prompt text through stdio.
