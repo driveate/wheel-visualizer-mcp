@@ -78,3 +78,8 @@ No new renders or releases.
 - #78. Local preflight, EXIF orientation and in-memory optimization with explicit use on either
   create path. Applied Neon guidance on transparent wheels, animations and bounded inputs.
   Forty checks passed across photo preparation, creation and stdio.
+- #78 review. Neon found that a large original could require a setting even after
+  successful preflight. Added needs_prepare, rejected animations on both paths and
+  confirmed that opaque RGBA photos and transparent cutouts use different formats.
+- #79. Added an in-memory contact sheet and a tile-to-job mapping. Original photos
+  stay unnumbered. Nineteen comparison, stdio and local smoke tests passed.

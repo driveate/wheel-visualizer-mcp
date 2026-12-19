@@ -22,6 +22,7 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             "visualizer_create_render",
             "visualizer_create_render_byok",
             "visualizer_prepare_render",
+            "visualizer_compare_renders",
             "visualizer_get_render",
             "visualizer_wait_for_render",
         }

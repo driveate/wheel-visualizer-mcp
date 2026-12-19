@@ -51,6 +51,7 @@ and 3 MB, keeping transparency in PNG. Use still JPEG, PNG or WebP up to
 25 MB and 50 megapixels for this mode. Originals are never overwritten.
 Run `visualizer_prepare_render` with just `render` to inspect the prepared
 sizes locally. This sends nothing and does not check remote image contents.
+If `needs_prepare` is true, the original is too large for direct upload.
 Set `prepare` on each file in the create call to use those settings.
 
 ## Make a preview
@@ -63,6 +64,7 @@ across images than separately generated catalog vehicles.
 
 | Tool | Operation |
 |---|---|
+| `visualizer_compare_renders` | Make a contact sheet from existing jobs. No creation. |
 | `visualizer_prepare_render` | Check inputs and local photo sizes without upload. |
 | `visualizer_create_render` | One included POST, billed to the Wheel Size plan. |
 | `visualizer_create_render_byok` | One BYOK POST. Your provider bills generation. Uses the BYOK quota. |
@@ -134,6 +136,15 @@ the service default. The two billing modes never switch automatically.
   `image_url` privately while `availability` is `available`. Another GET
   can refresh the link. An expired or unavailable job can still be
   successful. Historical cost estimates may be absent.
+
+## Compare finished jobs
+
+Give `visualizer_compare_renders` an ordered list of two or three
+`public_ids` and optional short `labels`, one per result. To include a
+before photo, supply its approved relative `original_path`. With an original,
+one job is enough. The first option stays number 1. Keep the returned
+`tiles` mapping in the conversation for follow-up requests. Use the same car
+across jobs. The server cannot verify this from a photo.
 
 ## Verification
 

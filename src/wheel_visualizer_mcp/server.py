@@ -12,6 +12,7 @@ from fastmcp.tools import ToolResult
 from pydantic import Field
 
 from .client import Visualizer
+from .comparison import register_comparison
 from .inputs import JOB_ID_PATTERN, Attempt, Render
 from .results import wait_result
 
@@ -117,6 +118,8 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         """
         return await api.create(idempotency_key, render, provider, provider_model)
 
+    register_comparison(mcp, api)
+
     @mcp.prompt()
     def wheel_try_on() -> str:
         """Guide a single wheel try-on using a photo or a catalog car."""
@@ -128,7 +131,8 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         return (
             "Help me compare wheel designs. Agree on the exact number of requests first. "
             "Use the same car photo if possible, or hold vehicle slugs, angle, color and quality fixed. "
-            "Use a separate attempt ID for each design. Label the results by wheel and compare visible "
+            "Use a separate attempt ID for each design. Call visualizer_compare_renders for up to three "
+            "available jobs. Preserve tile numbers, label each design and compare visible "
             "differences. Catalog scenes can vary between images. " + WORKFLOW
         )
 

@@ -138,3 +138,19 @@ async def test_chat_preview_with_installed_cli(demo, capfd):
         jpeg.load()
         assert jpeg.size == (12, 8)
     assert OBJECT not in capfd.readouterr().err
+
+
+async def test_before_and_after_in_chat(demo, tmp_path):
+    import base64
+
+    _, requests = demo
+    Image.new("RGB", (100, 70), "green").save(tmp_path / "car.jpg")
+    async with local_smoke.demo_client(VISUALIZER_IMAGE_DIR=str(tmp_path)) as client:
+        result = await client.call_tool(
+            "visualizer_compare_renders", {"public_ids": [JOB], "original_path": "car.jpg"}
+        )
+    assert requests == [("GET", STATUS), ("GET", OBJECT)]
+    assert result.structured_content["tiles"][1]["number"] == 1
+    with Image.open(io.BytesIO(base64.b64decode(result.content[1].data))) as sheet:
+        assert sheet.format == "JPEG"
+        sheet.load()
