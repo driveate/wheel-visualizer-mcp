@@ -45,7 +45,9 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             prompt = await client.get_prompt(name, {})
             text = prompt.messages[0].content.text
             assert "visualizer_get_render" in text and "quota" in text and "fitment" in text
+            assert "quality=economy" in text
             if name == "check_fitment_and_try":
+                assert "brake clearance" in text
                 assert all(
                     term in text
                     for term in ["ws_check_rim_fitment_for_vehicle", "rim_diameter", "undocumented"]

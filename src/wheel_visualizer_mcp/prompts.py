@@ -5,7 +5,8 @@ from fastmcp import FastMCP
 WORKFLOW = """Use the chosen wheel image and car photo or catalog details. Ask only for missing inputs.
 Use Wheel Size for fitment checks separately. A generated image cannot establish fitment.
 Clarify ambiguous choices or payer. Each accepted POST consumes quota, even on reuse.
-An explicit number authorizes exactly that many attempts. Never add an extra variant.
+Default to quality=economy unless the user explicitly asks for Full.
+An explicit render count authorizes exactly that many attempts. Never add an extra variant.
 Before submission summarize vehicle, wheel, finish, quality, request count and payer.
 Save a fresh non-secret attempt ID before each visualizer_create_render. For explicit BYOK use
 visualizer_create_render_byok instead. Never retry automatically. Use visualizer_wait_for_render to wait,
@@ -20,7 +21,8 @@ ws_list_modifications. Check the exact variant using ws_check_rim_fitment_for_ve
 with bolt_pattern, rim_diameter and rim_width. Include year, region, rim_offset (ET)
 and cb when known. Never infer dimensions from a photo. Compare the returned trims with
 the requested car. Report a matching documented fit, an undocumented combination (empty
-result), or missing data. Identify unverified parameters. Without Fitment, offer an
+result), or missing data. Catalog matches do not verify brake clearance, load rating
+or mounting hardware. Identify unverified parameters. Without Fitment, offer an
 illustration only. Do not start a render for a compatibility question alone. """
 
 
