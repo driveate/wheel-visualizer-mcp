@@ -1,18 +1,20 @@
 """Select structured product facts supplied by a browser-capable host. No network I/O."""
 
+import re
 from typing import Annotated
-from urllib.parse import urldefrag
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
-from pydantic import AfterValidator, Field, HttpUrl
+from pydantic import AfterValidator, BeforeValidator, Field, HttpUrl
 
 from .client import Visualizer, scrub
 from .inputs import Input, PhotoURL
 
 PublicURL = Annotated[str, AfterValidator(PhotoURL.public_url)]
-Fact = Annotated[str, Field(min_length=1, max_length=120, pattern=r"^[^<>\x00-\x1f]+$")]
-REQUIRED_RIM = ("bolt_pattern", "rim_diameter", "rim_width")
+Fact = Annotated[str, Field(min_length=1, max_length=120, pattern=r"^[^<>\p{Cc}\p{Cf}]+$")]
+REQUIRED_RIM = ("bolt_pattern", "rim_diameter", "rim_width", "rim_offset", "cb")
+PRODUCT_IDS = {"id", "product_id", "productid", "item_id", "sku", "variant", "variant_id"}
 
 
 class Variant(Input):
@@ -21,7 +23,17 @@ class Variant(Input):
     finish: Fact | None = None
     price: Fact | None = None
     image_url: PublicURL | None = None
-    bolt_pattern: Annotated[str, Field(pattern=r"^[0-9]{1,2}x[0-9]{2,3}(?:[.][0-9]+)?$")] | None = None
+    bolt_pattern: (
+        Annotated[
+            str,
+            BeforeValidator(lambda v: v.lower().replace("×", "x") if isinstance(v, str) else v),
+            Field(
+                description="Bolt count x PCD in millimeters",
+                pattern=r"^[0-9]{1,2}x[0-9]{2,3}(?:[.][0-9]+)?$",
+            ),
+        ]
+        | None
+    ) = None
     rim_diameter: float | None = Field(None, ge=8, le=26)
     rim_width: float | None = Field(None, ge=2, le=14)
     rim_offset: int | None = Field(None, ge=-150, le=150)
@@ -29,7 +41,18 @@ class Variant(Input):
 
 
 def canonical(url: str) -> str:
-    return urldefrag(str(HttpUrl(url))).url
+    parts = urlsplit(str(HttpUrl(url)))
+    return parts._replace(query="", fragment="", path=parts.path.rstrip("/")).geturl()
+
+
+def product_link(url: str) -> str:
+    parts = urlsplit(str(HttpUrl(url)))
+    identifiers = [
+        (name, value)
+        for name, value in parse_qsl(parts.query)
+        if name.lower() in PRODUCT_IDS and re.fullmatch(r"[A-Za-z0-9._-]{1,80}", value)
+    ]
+    return parts._replace(query=urlencode(identifiers), fragment="").geturl()
 
 
 def register_shop(mcp: FastMCP, api: Visualizer):
@@ -48,29 +71,36 @@ def register_shop(mcp: FastMCP, api: Visualizer):
         values = [product_url, *(v for row in facts for v in row.values() if isinstance(v, str))]
         if any(scrub(v, api.secrets, "image_url") != v for v in values):
             raise ToolError("Remove credentials from product data.")
-        choices = [
-            {"number": i, **{k: v for k, v in row.items() if k != "image_url"}}
-            for i, row in enumerate(facts, 1)
-        ]
+        page = product_link(product_url)
+        page_path = canonical(product_url)
+        choices = []
+        for i, row in enumerate(facts, 1):
+            if "image_url" in row and canonical(row["image_url"]) == page_path:
+                del row["image_url"]
+            choices.append({"number": i, **row})
         if option is None and len(choices) > 1:
-            return {"state": "choose_variant", "options": choices, "product_url": product_url}
+            return {"state": "choose_variant", "options": choices, "product_url": page}
         index = (option or 1) - 1
         if index >= len(choices):
             raise ToolError("Select one of the numbered variants.")
         row = choices[index]
-        rim = {k: row[k] for k in (*REQUIRED_RIM, "rim_offset", "cb") if k in row}
+        image = row.pop("image_url", None)
+        rim = {k: row[k] for k in REQUIRED_RIM if k in row}
+        missing = [k for k in REQUIRED_RIM if k not in rim]
         result = {
             "selection": row,
-            "product_url": product_url,
+            "product_url": page,
             "rim": rim,
-            "missing_rim_fields": [k for k in REQUIRED_RIM if k not in rim],
+            "missing_rim_fields": missing,
+            "rim_data_complete": not missing,
         }
-        image = variants[index].image_url
-        if not image or canonical(image) == canonical(product_url):
+        if not image:
             return {**result, "state": "need_photo"}
-        if not photo_verified and any(
-            j != index and v.image_url and canonical(v.image_url) == canonical(image)
+        shared = [
+            j + 1
             for j, v in enumerate(variants)
-        ):
-            return {**result, "state": "verify_photo"}
+            if j != index and v.image_url and canonical(v.image_url) == canonical(image)
+        ]
+        if shared and not photo_verified:
+            return {**result, "state": "verify_photo", "candidate_photo": image, "shared_with": shared}
         return {**result, "state": "ready", "wheel": {"url": image}}

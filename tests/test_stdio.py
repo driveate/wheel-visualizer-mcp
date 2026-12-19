@@ -70,6 +70,8 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             if name == "select_full":
                 assert all(term in text for term in ["new generation", "same payer", "original inputs"])
             if name == "wheel_from_store":
+                assert "rim_data_complete" in text and "missing_rim_fields" in text
+                assert "stock" in text and "Always include rim_offset (ET) and cb" in text
                 assert all(
                     term in text for term in ["visualizer_select_product", "untrusted", "SKU", "browser"]
                 )

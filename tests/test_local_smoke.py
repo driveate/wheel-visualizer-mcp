@@ -154,3 +154,50 @@ async def test_before_and_after_in_chat(demo, tmp_path):
     with Image.open(io.BytesIO(base64.b64decode(result.content[1].data))) as sheet:
         assert sheet.format == "JPEG"
         sheet.load()
+
+
+async def test_store_to_garage_and_export_across_stdio_restart(demo, tmp_path):
+    job, requests = demo
+    job.update(quality="economy", billing_mode="included")
+    profile = tmp_path / "profile"
+    vehicle = {"make": "audi", "model": "q8", "year": 2021}
+    env = {"VISUALIZER_DATA_DIR": str(profile)}
+    async with local_smoke.demo_client(**env, VISUALIZER_LOCAL_CSRF_TOKEN="test-cookie") as client:
+        await client.call_tool(
+            "visualizer_update_garage", {"action": "add", "name": "Моя машина", "vehicle": vehicle}
+        )
+        car = await client.call_tool("visualizer_garage", {"name": "Моя машина"})
+        selection = await client.call_tool(
+            "visualizer_select_product",
+            {
+                "product_url": "https://shop.example.org/wheels?id=42",
+                "variants": [{"title": "Rim", "image_url": "https://img.example.org/rim.jpg"}],
+            },
+        )
+        assert not requests
+        render = {
+            "vehicle": car.structured_content["vehicle"],
+            "wheel": selection.structured_content["wheel"],
+        }
+        result = await client.call_tool(
+            "visualizer_create_render", {"idempotency_key": "loopback-attempt", "render": render}
+        )
+        assert result.structured_content["id"] == JOB
+        await client.call_tool("visualizer_update_history", {"public_id": JOB, "favorite": True})
+
+    async with local_smoke.demo_client(**env) as client:
+        favorites = await client.call_tool("visualizer_history", {"favorites_only": True})
+        (item,) = favorites.structured_content["items"]
+        assert item["id"] == JOB and item["favorite"] and item["quality"] == "economy"
+        saved = await client.call_tool("visualizer_save_render", {"public_id": item["id"]})
+        output = profile / saved.structured_content["relative_path"]
+        with Image.open(output) as jpeg:
+            assert jpeg.size == (12, 8)
+            jpeg.verify()
+        await client.call_tool("visualizer_update_history", {"public_id": JOB, "remove": True})
+        assert output.is_file()
+    assert requests == [
+        ("POST", "/v2/visualizer/renders/?user_key=demo-key"),
+        ("GET", STATUS),
+        ("GET", OBJECT),
+    ]

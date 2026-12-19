@@ -18,8 +18,8 @@ Explain failures and expired results without creating replacements."""
 FITMENT = """If the user asks for compatibility, use Wheel Size MCP when connected.
 Collect make, model, year, market and trim. Resolve slugs with ws_list_generations and
 ws_list_modifications. Check the exact variant using ws_check_rim_fitment_for_vehicle
-with bolt_pattern, rim_diameter and rim_width. Include year, region, rim_offset (ET)
-and cb when known. Never infer dimensions from a photo. Compare the returned trims with
+with year, region, bolt_pattern, rim_diameter and rim_width. {offset_and_bore}
+Never infer dimensions from a photo. Compare the returned trims with
 the requested car. Report a matching documented fit, an undocumented combination (empty
 result), or missing data. Catalog matches do not verify brake clearance, load rating
 or mounting hardware. Identify unverified parameters. Without Fitment, offer an
@@ -47,7 +47,7 @@ def register_prompts(mcp: FastMCP):
     @mcp.prompt()
     def check_fitment_and_try() -> str:
         """Check documented rim fitment and optionally try the chosen wheel."""
-        return FITMENT + WORKFLOW
+        return FITMENT.format(offset_and_bore="Include rim_offset (ET) and cb when known.") + WORKFLOW
 
     @mcp.prompt()
     def style_wheels() -> str:
@@ -72,8 +72,9 @@ def register_prompts(mcp: FastMCP):
             "Resolve the chosen number using the comparison tiles, excluding Original. Show the label. "
             "A Full request is a new generation and may look different. It consumes another request. "
             "Do not upscale the Economy JPEG or use it as a source. Recover the original inputs, styling, "
-            "provider and model from this conversation. An ID alone is insufficient. Ask for any missing "
-            "sources before submitting. Use visualizer_prepare_render to check the files. Wait for an "
+            "provider and model from this conversation. An ID alone is insufficient. "
+            "Use visualizer_garage for a named vehicle if available. Ask for any missing sources "
+            "before submitting. Use visualizer_prepare_render to check the files. Wait for an "
             "explicit request for this Full option. Keep the same payer unless explicitly changed. "
             "Submit exactly one request with quality=full and a fresh attempt ID. Omit force_regenerate "
             "unless the user specifically requests a fresh copy of a matching Full job. " + WORKFLOW
@@ -89,11 +90,17 @@ def register_prompts(mcp: FastMCP):
             "Never log in, buy, bypass access restrictions or share credentials. If a browser is "
             "unavailable or blocked, ask for a wheel photo or direct public image and the specs. "
             "Extract brand and model as title, SKU, finish, listed price with currency, the direct "
-            "product image and rim data in inches, ET and center bore in mm when documented. "
-            "Use visualizer_select_product. Show numbered choices and ask about unclear sizes, "
+            "product image and rim sizes in inches. Use mm for PCD, ET and center bore. "
+            "Use visualizer_select_product. Show numbered choices with photos and prices when "
+            "available. For compatibility, request missing_rim_fields including ET and cb. Use "
+            "Fitment only once rim_data_complete is true. A preview does not confirm stock. "
+            "For a preview alone, ask only about unclear size, "
             "finish or lug pattern. Recheck the selected gallery image against the SKU. If shared, "
-            "verify the photo with the buyer before setting photo_verified. For need_photo ask for "
+            "show candidate_photo and the shared_with numbers to the buyer. Set photo_verified only "
+            "after the buyer confirms the photo. For need_photo ask for "
             "the exact wheel photo. Never send the product page itself as an image. Keep the price, "
             "source link and SKU with each numbered option in this conversation. A request to inspect "
-            "a page alone never authorizes a render. " + FITMENT + WORKFLOW
+            "a page alone never authorizes a render. "
+            + FITMENT.format(offset_and_bore="Always include rim_offset (ET) and cb for store items.")
+            + WORKFLOW
         )
