@@ -65,3 +65,21 @@ async def test_reject_key_or_invalid_model_in_arguments(api, extra):
     with pytest.raises(ValidationError):
         await server.call_tool(BYOK, {**inputs(), "provider": "openai", **extra})
     assert not api.requests
+
+
+async def test_full_selection_keeps_billing_and_requires_explicit_creation(api, monkeypatch):
+    from fastmcp import Client
+
+    monkeypatch.setenv("VISUALIZER_OPENAI_API_KEY", PROVIDER)
+    server = api(lambda _: httpx.Response(202, json={"data": {"id": JOB, "status": "queued"}}))
+    async with Client(server) as client:
+        await client.get_prompt("select_full", {})
+        args = inputs(quality="full", custom_instructions="Satin bronze")
+        await client.call_tool("visualizer_prepare_render", {"render": args["render"]})
+        assert not api.requests
+        await client.call_tool(BYOK, {**args, "provider": "openai", "idempotency_key": "full-choice-2"})
+    (request,) = api.requests
+    assert request.url.path == "/v2/visualizer/byok/renders/"
+    assert request.headers["Idempotency-Key"] == "full-choice-2"
+    assert request.headers["X-Provider-API-Key"] == PROVIDER
+    assert json.loads(request.content)["quality"] == "full"

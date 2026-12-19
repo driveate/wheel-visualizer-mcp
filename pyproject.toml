@@ -1,6 +1,6 @@
 [project]
 name = "wheel-visualizer-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Try a wheel on a car photo or catalog vehicle with Wheel Size Visualizer"
 readme = "README.md"
 requires-python = ">=3.12"

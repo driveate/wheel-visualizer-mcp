@@ -90,3 +90,6 @@ No new renders or releases.
 - #81. Added the optional Fitment handoff, exact trim matching, an undocumented-result
   path and an illustration-only path. Tested discovery and prompt text through stdio.
 - #82. Added editable styling guidance with rejection recovery and a 500-character limit.
+- #83. Added selection by tile, explicit Full authorization and missing-input recovery
+  from Neon's design review. Verified that reading a prompt and preflighting issue no HTTP
+  requests, followed by one explicit BYOK request with Full quality and its own attempt.

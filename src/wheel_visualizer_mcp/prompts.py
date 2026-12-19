@@ -62,3 +62,17 @@ def register_prompts(mcp: FastMCP):
             "vehicle_change request another car input. Remove requested lettering on text_or_logo. "
             "Each alternative is a separate generation. " + WORKFLOW
         )
+
+    @mcp.prompt()
+    def select_full() -> str:
+        """Take one chosen Economy option into a separately requested Full render."""
+        return (
+            "Resolve the chosen number using the comparison tiles, excluding Original. Show the label. "
+            "A Full request is a new generation and may look different. It consumes another request. "
+            "Do not upscale the Economy JPEG or use it as a source. Recover the original inputs, styling, "
+            "provider and model from this conversation. An ID alone is insufficient. Ask for any missing "
+            "sources before submitting. Use visualizer_prepare_render to check the files. Wait for an "
+            "explicit request for this Full option. Keep the same payer unless explicitly changed. "
+            "Submit exactly one request with quality=full and a fresh attempt ID. Omit force_regenerate "
+            "unless the user specifically requests a fresh copy of a matching Full job. " + WORKFLOW
+        )

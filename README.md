@@ -8,7 +8,7 @@ are illustrations. Use Wheel Fitment separately to check compatibility.
 ## Run from a checkout
 
 Requires Python 3.12+, uv and an application with Visualizer access. This
-checkout builds version 0.1.0. The registry files describe a future release.
+checkout builds version 0.2.0. The registry files describe a future release.
 
 ```sh
 uv sync --frozen
@@ -145,6 +145,17 @@ before photo, supply its approved relative `original_path`. With an original,
 one job is enough. The first option stays number 1. Keep the returned
 `tiles` mapping in the conversation for follow-up requests. Use the same car
 across jobs. The server cannot verify this from a photo.
+
+## Guided choices
+
+These MCP prompts guide the host agent. Reading a prompt never performs a search
+or submits a render. Use only the number of attempts the user requested.
+
+| Prompt | Example request |
+|---|---|
+| `check_fitment_and_try` | “Check these rims for my trim, then show me one Economy preview.” The optional Fitment server checks exact specs. |
+| `style_wheels` | “Keep these spokes, try satin bronze and show a flush stance.” Styling uses editable text in any language, up to 500 characters. |
+| `select_full` | “Make option 2 in Full.” A new generation uses another request and may change details. Keep the original inputs and payer. An ID alone cannot recover the inputs. |
 
 ## Verification
 
