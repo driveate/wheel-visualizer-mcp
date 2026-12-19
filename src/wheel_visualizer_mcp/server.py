@@ -87,6 +87,14 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         deadline = asyncio.get_running_loop().time() + timeout_seconds
         return await wait_result(api, public_id, deadline, ctx, include_preview)
 
+    @mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False})
+    async def visualizer_prepare_render(render: Render) -> dict:
+        """Check inputs locally, with no API calls or writes. Reports optimized photo sizes.
+        Set prepare=true on each local photo in create to apply rotation, resize and metadata removal.
+        URLs and catalog entries are checked for syntax only. No picture is uploaded here.
+        """
+        return await asyncio.to_thread(render.preflight)
+
     @mcp.tool(annotations=PAID)
     async def visualizer_create_render(idempotency_key: Attempt, render: Render) -> dict:
         """Create one preview on the Wheel Size plan, only on explicit request.

@@ -71,3 +71,10 @@ No new renders or releases.
   Gemini Neon suggested checking Content-Length before streaming. A regression
   test reproduced the unnecessary read and passed after the fix. The size limit
   also applies when no length is declared. No new generation.
+
+## 0.2 · Photos and comparison
+
+[Spec #77](specs/photos-and-comparison.md) · [Tracker](https://github.com/driveate/ws-wheel-visualizer/issues/77)
+- #78. Local preflight, EXIF orientation and in-memory optimization with explicit use on either
+  create path. Applied Neon guidance on transparent wheels, animations and bounded inputs.
+  Forty checks passed across photo preparation, creation and stdio.

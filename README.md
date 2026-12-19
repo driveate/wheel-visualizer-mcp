@@ -44,7 +44,14 @@ contacting the API. It cannot verify a subscription or a provider key.
 Never paste credentials into a prompt. Anyone able to use creation tools can
 spend quota and send images from the configured folder. Keep unrelated files
 elsewhere and enable per-call approval in the host for both create tools.
-Local uploads send original bytes, which may include metadata.
+Local uploads send original bytes by default, possibly including metadata.
+For a phone photo use `{"path": "car.jpg", "prepare": true}`. The MCP
+corrects orientation, removes metadata and fits a copy within 2048 pixels
+and 3 MB, keeping transparency in PNG. Use still JPEG, PNG or WebP up to
+25 MB and 50 megapixels for this mode. Originals are never overwritten.
+Run `visualizer_prepare_render` with just `render` to inspect the prepared
+sizes locally. This sends nothing and does not check remote image contents.
+Set `prepare` on each file in the create call to use those settings.
 
 ## Make a preview
 
@@ -56,6 +63,7 @@ across images than separately generated catalog vehicles.
 
 | Tool | Operation |
 |---|---|
+| `visualizer_prepare_render` | Check inputs and local photo sizes without upload. |
 | `visualizer_create_render` | One included POST, billed to the Wheel Size plan. |
 | `visualizer_create_render_byok` | One BYOK POST. Your provider bills generation. Uses the BYOK quota. |
 | `visualizer_get_render` | One status GET with the original application key. No creation quota. |

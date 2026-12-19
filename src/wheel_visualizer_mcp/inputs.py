@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, field_validator, model_validator
 
-from .uploads import upload
+from .uploads import photo, upload
 
 JOB_ID_PATTERN = r"^[A-Za-z0-9_-]{22}$"
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,100}$")]
@@ -44,6 +44,8 @@ class PhotoURL(Input):
 
 
 class LocalPhoto(Input):
+    prepare: bool = Field(False, description="Rotate, resize and strip metadata in memory before upload")
+
     path: str = Field(
         min_length=1, description="Relative to VISUALIZER_IMAGE_DIR. Only use authorized photos."
     )
@@ -88,6 +90,18 @@ class Render(Input):
         False, description="Only for a requested fresh generation with a new ID."
     )
 
+    def preflight(self) -> dict:
+        report = {"quality": self.quality, "submitted": False}
+        for kind, source in (("wheel", self.wheel), ("vehicle", self.vehicle)):
+            if isinstance(source, LocalPhoto):
+                _, _, info = photo(source.path, kind, True)
+                report[kind] = {**info, "prepare_on_create": source.prepare}
+            elif isinstance(source, PhotoURL):
+                report[kind] = {"source": "url", "downloaded": False}
+            else:
+                report[kind] = {"source": "catalog", "verified": False}
+        return report
+
     def payload(self) -> tuple[dict, dict]:
         data = self.model_dump(exclude={"wheel", "vehicle"}, exclude_none=True)
         if not self.force_regenerate:
@@ -99,5 +113,5 @@ class Render(Input):
             elif isinstance(source, PhotoURL):
                 data[f"{kind}_image_url"] = source.url
             else:
-                files[f"{kind}_image"] = upload(source.path, kind)
+                files[f"{kind}_image"] = upload(source.path, kind, source.prepare)
         return data, files
