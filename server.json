@@ -14,6 +14,7 @@
       {"name": "WHEELSIZE_API_KEY", "description": "Wheel Size application with Visualizer access", "isRequired": true, "isSecret": true, "format": "string"},
       {"name": "VISUALIZER_OPENAI_API_KEY", "description": "Optional OpenAI key for explicit BYOK renders", "isRequired": false, "isSecret": true, "format": "string"},
       {"name": "VISUALIZER_GEMINI_API_KEY", "description": "Optional Gemini key for explicit BYOK renders", "isRequired": false, "isSecret": true, "format": "string"},
+      {"name": "VISUALIZER_DATA_DIR", "description": "Optional private folder for local history, exports and garage", "isRequired": false, "isSecret": false, "format": "string"},
       {"name": "VISUALIZER_IMAGE_DIR", "description": "Optional dedicated folder for photo uploads", "isRequired": false, "isSecret": false, "format": "string"}
     ]
   }]

@@ -23,11 +23,17 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             "visualizer_create_render_byok",
             "visualizer_prepare_render",
             "visualizer_compare_renders",
+            "visualizer_history",
+            "visualizer_update_history",
             "visualizer_get_render",
             "visualizer_wait_for_render",
         }
         for name, tool in tools.items():
-            readonly = name not in {"visualizer_create_render", "visualizer_create_render_byok"}
+            readonly = name not in {
+                "visualizer_update_history",
+                "visualizer_create_render",
+                "visualizer_create_render_byok",
+            }
             assert tool.annotations.read_only_hint == readonly
             assert tool.annotations.idempotent_hint == readonly
             schema = json.dumps(tool.input_schema)

@@ -14,6 +14,7 @@ from pydantic import Field
 from .client import Visualizer
 from .comparison import register_comparison
 from .inputs import JOB_ID_PATTERN, Attempt, Render
+from .library import Library, register_history
 from .prompts import register_prompts
 from .results import wait_result
 
@@ -51,6 +52,7 @@ class SafeValidation(Middleware):
 
 def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastMCP:
     api = Visualizer(transport)
+    library = Library(api)
     mcp = FastMCP(
         "wheel-visualizer-mcp",
         instructions=INSTRUCTIONS,
@@ -94,7 +96,8 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         Each admitted POST including reuse consumes quota. Save the attempt ID first.
         Never retry automatically. Use visualizer_get_render with the returned id.
         """
-        return await api.create(idempotency_key, render)
+        job = await api.create(idempotency_key, render)
+        return await library.remember(job, render.quality)
 
     @mcp.tool(annotations=PAID)
     async def visualizer_create_render_byok(
@@ -108,8 +111,10 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         Save the attempt ID first. Each admitted POST costs quota. Never retry or switch billing
         automatically. Use visualizer_get_render with the returned id.
         """
-        return await api.create(idempotency_key, render, provider, provider_model)
+        job = await api.create(idempotency_key, render, provider, provider_model)
+        return await library.remember(job, render.quality, byok=True)
 
+    register_history(mcp, library)
     register_comparison(mcp, api)
 
     register_prompts(mcp)
@@ -120,6 +125,7 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         return {
             "wheel_size_key": bool(api.key),
             "provider_keys": {provider: bool(key) for provider, key in api.providers.items()},
+            "local_library": bool(library.root),
             "local_photos": bool(os.getenv("VISUALIZER_IMAGE_DIR")),
         }
 

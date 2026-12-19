@@ -10,6 +10,7 @@ PROVIDER = "test-provider-80217"
 
 @pytest.fixture
 def api(monkeypatch):
+    monkeypatch.delenv("VISUALIZER_DATA_DIR", raising=False)
     monkeypatch.setenv("WHEELSIZE_API_KEY", KEY)
     monkeypatch.setenv("VISUALIZER_API_BASE_URL", "https://api.example.test")
     for name in ("VISUALIZER_OPENAI_API_KEY", "VISUALIZER_GEMINI_API_KEY", "VISUALIZER_IMAGE_DIR"):

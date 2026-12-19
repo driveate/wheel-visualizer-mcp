@@ -93,3 +93,10 @@ No new renders or releases.
 - #83. Added selection by tile, explicit Full authorization and missing-input recovery
   from Neon's design review. Verified that reading a prompt and preflighting issue no HTTP
   requests, followed by one explicit BYOK request with Full quality and its own attempt.
+
+## 0.3 · Local library
+
+[Spec #84](specs/local-library.md) · [Tracker](https://github.com/driveate/ws-wheel-visualizer/issues/84)
+- #85. Local history and favorites are disabled by default and scoped by application and origin.
+  Confirmed persistence, removal and a post-acceptance disk error without resubmission.
+  Only job identifiers, billing mode, quality, insertion time and user labels are tracked.
