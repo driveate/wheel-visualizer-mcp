@@ -14,7 +14,7 @@ from pydantic import Field
 from .client import Visualizer
 from .comparison import register_comparison
 from .inputs import JOB_ID_PATTERN, Attempt, Render
-from .library import Library, register_history
+from .library import Library, register_export, register_history
 from .prompts import register_prompts
 from .results import wait_result
 
@@ -115,6 +115,7 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
         return await library.remember(job, render.quality, byok=True)
 
     register_history(mcp, library)
+    register_export(mcp, library)
     register_comparison(mcp, api)
 
     register_prompts(mcp)

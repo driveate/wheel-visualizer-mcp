@@ -100,3 +100,4 @@ No new renders or releases.
 - #85. Local history and favorites are disabled by default and scoped by application and origin.
   Confirmed persistence, removal and a post-acceptance disk error without resubmission.
   Only job identifiers, billing mode, quality, insertion time and user labels are tracked.
+- #86. Explicit export downloads an existing JPEG and publishes the verified file without replacement.

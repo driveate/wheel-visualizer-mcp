@@ -9,5 +9,5 @@
   "transport": ["stdio"],
   "install": {"command": "uvx", "args": ["wheel-visualizer-mcp"]},
   "auth": {"type": "env", "env_var": "WHEELSIZE_API_KEY", "sign_up_url": "https://developer.wheel-size.com"},
-  "tools_count": 8
+  "tools_count": 9
 }

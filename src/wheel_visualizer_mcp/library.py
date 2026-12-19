@@ -4,15 +4,18 @@ import asyncio
 import hashlib
 import os
 import sqlite3
+import tempfile
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Annotated
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
+from PIL import Image
 from pydantic import Field
 
 from .client import Visualizer, scrub
+from .images import decode_jpeg, result_bytes
 from .inputs import JOB_ID_PATTERN
 
 LOCAL_READ = {"readOnlyHint": True, "idempotentHint": True, "openWorldHint": False}
@@ -136,3 +139,45 @@ def register_history(mcp: FastMCP, library: Library):
             if not cursor.rowcount:
                 raise ToolError("Unknown local job.")
         return {"id": public_id, "removed": remove}
+
+
+def _save_copy(library: Library, public_id: str, data: bytes) -> str:
+    # Publish a complete file in one step, without replacing another writer's result.
+    try:
+        decode_jpeg(data)
+        folder = library.folder(write=True)
+        target = folder / f"wheel-{public_id}.jpg"
+        with tempfile.NamedTemporaryFile(dir=folder) as temp:
+            temp.write(data)
+            temp.flush()
+            os.link(temp.name, target)
+        return target.relative_to(library.root).as_posix()
+    except FileExistsError:
+        raise ToolError("The JPEG already exists. Kept the existing file.") from None
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise ToolError("Could not verify and save the JPEG. Check the data directory.") from None
+
+
+def register_export(mcp: FastMCP, library: Library):
+    @mcp.tool(
+        annotations={
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        }
+    )
+    async def visualizer_save_render(public_id: JobID) -> dict:
+        """On explicit request, save a single original JPEG under VISUALIZER_DATA_DIR.
+        Never overwrites a file. Only downloads an existing available job.
+        """
+        folder = library.folder()
+        target = folder / f"wheel-{public_id}.jpg"
+        if target.exists() or target.is_symlink():
+            raise ToolError("The JPEG already exists. Kept the existing file.")
+        job = await library.api.get(public_id)
+        if job.get("availability") == "expired":
+            raise ToolError("The JPEG has expired.")
+        data = await result_bytes(library.api, job)
+        name = await asyncio.to_thread(_save_copy, library, public_id, data)
+        return {"id": public_id, "relative_path": name, "bytes": len(data)}
