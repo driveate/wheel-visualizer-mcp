@@ -1,20 +1,30 @@
 """Select structured product facts supplied by a browser-capable host. No network I/O."""
 
 import re
+import unicodedata
 from typing import Annotated
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
-from pydantic import AfterValidator, BeforeValidator, Field, HttpUrl
+from pydantic import AfterValidator, Field, HttpUrl
 
 from .client import Visualizer, scrub
 from .inputs import Input, PhotoURL
 
 PublicURL = Annotated[str, AfterValidator(PhotoURL.public_url)]
-Fact = Annotated[str, Field(min_length=1, max_length=120, pattern=r"^[^<>\p{Cc}\p{Cf}]+$")]
 REQUIRED_RIM = ("bolt_pattern", "rim_diameter", "rim_width", "rim_offset", "cb")
 PRODUCT_IDS = {"id", "product_id", "productid", "item_id", "sku", "variant", "variant_id"}
+
+
+def plain_text(value: str) -> str:
+    # Unicode category escapes in JSON Schema patterns break some MCP clients.
+    if any(unicodedata.category(char) in {"Cc", "Cf"} for char in value):
+        raise ValueError("Use plain product text without control or formatting characters.")
+    return value
+
+
+Fact = Annotated[str, Field(min_length=1, max_length=120, pattern=r"^[^<>]+$"), AfterValidator(plain_text)]
 
 
 class Variant(Input):
@@ -26,11 +36,11 @@ class Variant(Input):
     bolt_pattern: (
         Annotated[
             str,
-            BeforeValidator(lambda v: v.lower().replace("×", "x") if isinstance(v, str) else v),
             Field(
                 description="Bolt count x PCD in millimeters",
-                pattern=r"^[0-9]{1,2}x[0-9]{2,3}(?:[.][0-9]+)?$",
+                pattern=r"^[0-9]{1,2}[xX×][0-9]{2,3}(?:[.][0-9]+)?$",
             ),
+            AfterValidator(lambda value: value.lower().replace("×", "x")),
         ]
         | None
     ) = None

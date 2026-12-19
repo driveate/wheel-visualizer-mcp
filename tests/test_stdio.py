@@ -1,11 +1,47 @@
 """Verify what a real client discovers through the installed executable."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+async def test_client_validates_tool_schemas_and_readme_examples():
+    async with Client(StdioTransport(shutil.which("wheel-visualizer-mcp"), [])) as client:
+        tools = {t.name: t for t in await client.list_tools()}
+        for tool in tools.values():
+            Draft202012Validator.check_schema(tool.input_schema)
+            if tool.output_schema is not None:
+                Draft202012Validator.check_schema(tool.output_schema)
+
+        examples = re.findall(r"```json\n(.*?)\n```", (ROOT / "README.md").read_text(), re.DOTALL)
+        cases = [json.loads(block) for block in examples]
+        # Validate the paid examples locally. Only the store tool is safe to call here.
+        create = Draft202012Validator(tools["visualizer_create_render"].input_schema)
+        renders = [case for case in cases if "render" in case]
+        assert renders
+        for args in renders:
+            create.validate(args)
+        store = tools["visualizer_select_product"]
+        (args,) = [case for case in cases if "variants" in case]
+        validator = Draft202012Validator(store.input_schema)
+        validator.validate(args)
+        result = await client.call_tool(store.name, args)
+        assert result.structured_content["selection"]["sku"] == "BR-17"
+        assert result.structured_content["rim_data_complete"] is True
+        for pattern in ("5×112", "5X112"):
+            args["variants"][1]["bolt_pattern"] = pattern
+            validator.validate(args)
+            choice = await client.call_tool(store.name, args)
+            assert choice.structured_content["rim"]["bolt_pattern"] == "5x112"
+        args["variants"][1]["bolt_pattern"] = "unknown"
+        assert not validator.is_valid(args)
 
 
 async def test_stdio_inventory_and_workflows(tmp_path):
@@ -16,7 +52,7 @@ async def test_stdio_inventory_and_workflows(tmp_path):
         StdioTransport(shutil.which("wheel-visualizer-mcp"), [], env=env, log_file=log)
     ) as client:
         tools = {t.name: t for t in await client.list_tools()}
-        manifest = json.loads((Path(__file__).resolve().parents[1] / "manifest.json").read_text())
+        manifest = json.loads((ROOT / "manifest.json").read_text())
         assert len(tools) == manifest["tools_count"]
         assert set(tools) == {
             "visualizer_create_render",

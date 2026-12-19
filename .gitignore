@@ -10,3 +10,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 .DS_Store
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+wheel-*.jpg

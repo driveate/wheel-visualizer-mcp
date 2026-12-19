@@ -180,7 +180,8 @@ class Visualizer:
                 raise ToolError(
                     f"{reason} This POST may have used quota. Do not retry automatically. "
                     "If the reply was lost, contact support with Idempotency-Key "
-                    f"{scrub(attempt, self.secrets)}."
+                    f"{scrub(attempt, self.secrets)}. Confirm any new quota-consuming attempt "
+                    "with the user and use a fresh attempt ID."
                 ) from None
         job.update(idempotency_key=attempt, reused=response.status_code == 200)
         return scrub(job, self.secrets)

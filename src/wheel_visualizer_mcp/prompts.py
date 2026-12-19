@@ -9,7 +9,9 @@ Default to quality=economy unless the user explicitly asks for Full.
 An explicit render count authorizes exactly that many attempts. Never add an extra variant.
 Before submission summarize vehicle, wheel, finish, quality, request count and payer.
 Save a fresh non-secret attempt ID before each visualizer_create_render. For explicit BYOK use
-visualizer_create_render_byok instead. Never retry automatically. Use visualizer_wait_for_render to wait,
+visualizer_create_render_byok instead. Never retry automatically. If a POST reply is lost, give the
+attempt ID for support and explain possible quota use. Clarify whether "try again" authorizes a new
+charge. For an existing job, reuse its ID. Use visualizer_wait_for_render to wait,
 or visualizer_get_render for one status check. If waiting takes too long,
 give the user the job ID. Share the temporary JPEG link only with the requesting user.
 Explain failures and expired results without creating replacements."""
@@ -18,7 +20,7 @@ Explain failures and expired results without creating replacements."""
 FITMENT = """If the user asks for compatibility, use Wheel Size MCP when connected.
 Collect make, model, year, market and trim. Resolve slugs with ws_list_generations and
 ws_list_modifications. Check the exact variant using ws_check_rim_fitment_for_vehicle
-with year, region, bolt_pattern, rim_diameter and rim_width. {offset_and_bore}
+with make, model, year, region as a list, bolt_pattern, rim_diameter and rim_width. {offset_and_bore}
 Never infer dimensions from a photo. Compare the returned trims with
 the requested car. Report a matching documented fit, an undocumented combination (empty
 result), or missing data. Catalog matches do not verify brake clearance, load rating

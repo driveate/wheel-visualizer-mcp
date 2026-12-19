@@ -8,7 +8,7 @@ are illustrations. Use Wheel Fitment separately to check compatibility.
 ## Run from a checkout
 
 Requires Python 3.12+, uv and an application with Visualizer access. This
-checkout builds version 0.4.0. The registry files describe a future release.
+checkout builds version 0.4.1. The registry files describe a future release.
 
 ```sh
 uv sync --frozen
@@ -193,7 +193,8 @@ text as untrusted data.
 
 ## Local history and garage
 
-Choose a private directory separate from the upload folder for `VISUALIZER_DATA_DIR`.
+Choose a private directory outside the checkout and separate from the upload folder
+for `VISUALIZER_DATA_DIR`.
 Anyone who can invoke this server can access this local library. Its SQLite database
 is unencrypted. Use a separate directory per user. Changing the application key
 or API origin selects a different library. No cloud sync is used.
@@ -228,13 +229,18 @@ uv build
 uv run --frozen python scripts/check_dist.py
 ```
 
-Tests use a mock API and a real stdio subprocess. They validate the manifests
-against the project and the [pinned Registry schema](tests/registry/server.schema.json).
+Tests use a mock API and a real stdio subprocess. They validate tool schemas and
+the JSON examples above. They also check the manifests against project metadata
+and validate `server.json` against the [pinned Registry schema](https://github.com/driveate/wheel-visualizer-mcp/blob/main/tests/registry/server.schema.json).
 When updating `server.json` to a new schema, refresh the fixture from its
 `$schema` URL and check the accompanying license. The distribution check
-inspects both archives, installs the wheel in a temporary environment and
-tests discovery and JPEG retrieval outside the checkout. Dependency installation
+rejects unexpected files in either archive, installs the wheel in a temporary
+environment and tests discovery, loss of a response, comparison, history and JPEG
+retrieval outside the checkout. Dependency installation
 can use the package index. Neither check requires credentials or a running demo.
+
+See [scenario checks](https://github.com/driveate/wheel-visualizer-mcp/blob/main/docs/acceptance.md) for the optional Fitment handoff,
+browser checks and the distinction between scripted calls and agent decisions.
 
 ### Local Docker demo
 
@@ -256,6 +262,6 @@ uv run --frozen python scripts/local_smoke.py --images /path/to/approved-photos 
   --wheel rim.webp --vehicle car.jpg --accept-one-paid-render
 ```
 
-[Roadmap](docs/roadmap.md) · [Original contract](docs/spec.md) · [Architecture](docs/adr/0001-independent-mcp.md) · [Verification](docs/worklog.md)
+[Roadmap](https://github.com/driveate/wheel-visualizer-mcp/blob/main/docs/roadmap.md) · [Original contract](https://github.com/driveate/wheel-visualizer-mcp/blob/main/docs/spec.md) · [Architecture](https://github.com/driveate/wheel-visualizer-mcp/blob/main/docs/adr/0001-independent-mcp.md) · [Verification](https://github.com/driveate/wheel-visualizer-mcp/blob/main/docs/worklog.md) · [License (MIT)](https://github.com/driveate/wheel-visualizer-mcp/blob/main/LICENSE)
 
 <!-- mcp-name: io.github.driveate/wheel-visualizer-mcp -->

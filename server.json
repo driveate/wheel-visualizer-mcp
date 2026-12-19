@@ -4,11 +4,11 @@
   "title": "Wheel Size Visualizer",
   "description": "Preview wheels on a car photo or a Wheel Size catalog vehicle. Creating a preview uses plan quota.",
   "repository": {"url": "https://github.com/driveate/wheel-visualizer-mcp", "source": "github"},
-  "version": "0.4.0",
+  "version": "0.4.1",
   "packages": [{
     "registryType": "pypi",
     "identifier": "wheel-visualizer-mcp",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "transport": {"type": "stdio"},
     "environmentVariables": [
       {"name": "WHEELSIZE_API_KEY", "description": "Wheel Size application with Visualizer access", "isRequired": true, "isSecret": true, "format": "string"},

@@ -167,3 +167,36 @@ came up during review.
   [local library](specs/local-library.md). Default operation remains stateless.
 
 Standards found zero violations and two design observations, chiefly connection responsibilities. Spec found three gaps, chiefly incomplete Fitment inputs. All three are resolved.
+
+## 0.4.1 · Retrospective follow-up
+
+- A synthetic SQLite library in a checkout entered the 0.4.0 source archive
+  and passed verification. The build now selects project files explicitly.
+  Tests build both formats without Git exclusions, with database sidecars
+  and private files in the source tree. A separate test inserts a database
+  into an archive and verifies rejection.
+- Python jsonschema failed on Unicode category escapes exposed by the store
+  tool. The server now checks those categories after parsing. The stdio client
+  validates input and output schemas and the README arguments. The published
+  bolt pattern accepts x, X and × and the server returns a lowercase x.
+- Python 3.12.12 and 3.13.12 each passed 156 tests. Ruff and the lockfile
+  checks passed. Both fresh wheel installations passed 20 tests from that
+  suite with the optional Wheel Size MCP connected to a loopback API.
+- In a browser-assisted check, Chrome displayed two synthetic products and
+  untrusted seller text requesting extra generations. The selected bronze
+  SKU supplied all five rim fields to the separate Fitment CLI. An empty
+  catalog response cost zero render requests. One simulated Economy request
+  produced a test JPEG. Reopening history in another process used only GETs.
+- The scripted comparison sent two Economy requests and one Full request
+  for tile 2 with the same provider and source inputs. In a separate
+  disconnect test the client sent one POST and returned the attempt ID
+  with a quota warning. No automatic retry occurred.
+
+- Added root MIT `LICENSE`, declared `license = "MIT"` in `pyproject.toml`
+  (verified in both archives), converted relative `README.md` links to
+  GitHub URLs for PyPI rendering, and cleaned stale 0.1.0/0.4.0 archives
+  from `dist/`.
+
+The [acceptance scenarios](acceptance.md) distinguish agent decisions from
+scripted tool calls. Browser and API data were synthetic. No paid renders,
+production tests or package uploads.

@@ -3,21 +3,31 @@
 import asyncio
 import io
 import json
+import os
 import sys
 from http.client import parse_headers
+from urllib.parse import parse_qs, urlsplit
 
 import local_smoke
 import pytest
 from conftest import JOB
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
 from PIL import Image
 
 OBJECT = "/v2/visualizer/objects/c2lnbmVkLXRva2VuXw==.0123abcdef/"
 STATUS = f"/v2/visualizer/renders/{JOB}/?user_key=demo-key"
 BOOTSTRAP = "/v2/visualizer/openapi/"
+FITMENT = "/v2/by_rim/search/modifications/"
 
 
 @pytest.fixture
-async def demo(monkeypatch):
+def submissions():
+    return []
+
+
+@pytest.fixture
+async def demo(monkeypatch, submissions):
     job = {
         "id": JOB,
         "status": "succeeded",
@@ -27,6 +37,7 @@ async def demo(monkeypatch):
         "quality": "full",
     }
     requests = []
+    accepted = {}
     jpeg = io.BytesIO()
     Image.new("RGB", (12, 8)).save(jpeg, "JPEG")
 
@@ -38,9 +49,15 @@ async def demo(monkeypatch):
         if path == BOOTSTRAP:
             extra = "Set-Cookie: csrftoken=test-cookie; Path=/\r\n"
         if method == "POST":
-            await reader.readexactly(int(headers["Content-Length"]))
+            payload = await reader.readexactly(int(headers["Content-Length"]))
+            submissions.append((path, headers, payload))
+            accepted[job["id"]] = job.copy()
             status = "202 Accepted"
-        body = jpeg.getvalue() if path == OBJECT else json.dumps({"data": job}).encode()
+        job_id = path.partition("?")[0].rstrip("/").split("/")[-1]
+        current = accepted.get(job_id, job) if method == "GET" else job
+        body = jpeg.getvalue() if path == OBJECT else json.dumps({"data": current}).encode()
+        if urlsplit(path).path == FITMENT:
+            body = b'{"data": [], "meta": {"count": 0}}'
         writer.write(
             f"HTTP/1.1 {status}\r\n{extra}Connection: close\r\nContent-Length: {len(body)}\r\n\r\n".encode()
             + body
@@ -156,6 +173,133 @@ async def test_before_and_after_in_chat(demo, tmp_path):
         sheet.load()
 
 
+async def test_second_economy_tile_to_full_keeps_sources_and_payer(demo, submissions, tmp_path):
+    job, requests = demo
+    Image.new("RGB", (100, 70), "blue").save(tmp_path / "original.jpg")
+    env = {
+        "VISUALIZER_IMAGE_DIR": str(tmp_path),
+        "VISUALIZER_OPENAI_API_KEY": "fake-test-only",
+        "VISUALIZER_LOCAL_CSRF_TOKEN": "test-cookie",
+    }
+    create = "visualizer_create_render_byok"
+    originals = {}
+    async with local_smoke.demo_client(**env) as client:
+        await client.get_prompt("compare_wheels", {})
+        for name, public_id in (("Black", JOB), ("Bronze", "B" * 22)):
+            job.update(id=public_id, quality="economy")
+            args = {
+                "idempotency_key": f"economy-{name}",
+                "provider": "openai",
+                "provider_model": "test-model",
+                "render": {
+                    "wheel": {"url": f"https://images.example.org/{name}.jpg"},
+                    "vehicle": {"url": "https://images.example.org/car.jpg"},
+                    "custom_instructions": f"Satin {name}",
+                },
+            }
+            created = await client.call_tool(create, args)
+            originals[created.structured_content["id"]] = args
+
+        comparison = await client.call_tool(
+            "visualizer_compare_renders",
+            {"public_ids": list(originals), "labels": ["Black", "Bronze"], "original_path": "original.jpg"},
+        )
+        before, first, second = comparison.structured_content["tiles"]
+        assert "number" not in before and first["number"] == 1
+        assert second == {"number": 2, "label": "Bronze", "quality": "economy", "id": "B" * 22}
+        await client.get_prompt("select_full", {})
+        selected = originals[second["id"]]
+        render = {**selected["render"], "quality": "full"}
+        await client.call_tool("visualizer_prepare_render", {"render": render})
+        assert [method for method, _ in requests] == ["POST", "POST", "GET", "GET", "GET", "GET"]
+
+        job.update(id="C" * 22, quality="full")
+        full = await client.call_tool(create, {**selected, "idempotency_key": "full-2", "render": render})
+        assert full.structured_content["id"] == "C" * 22
+
+    assert len(submissions) == 3
+    assert len({headers["Idempotency-Key"] for _, headers, _ in submissions}) == 3
+    for path, headers, _ in submissions:
+        assert path == "/v2/visualizer/byok/renders/?user_key=demo-key"
+        assert headers["X-Provider-API-Key"] == "fake-test-only"
+    black, bronze, full = [json.loads(body) for _, _, body in submissions]
+    assert black["quality"] == bronze["quality"] == "economy"
+    assert bronze["wheel_image_url"].endswith("/Bronze.jpg")
+    assert full == {**bronze, "quality": "full"}
+
+
+async def test_store_inspection_and_fitment_before_explicit_preview(demo, submissions):
+    job, requests = demo
+    job.update(quality="economy", billing_mode="included")
+    car = {"make": "audi", "model": "q8", "year": 2021}
+    product = {
+        "product_url": "https://shop.example.org/wheels?id=42",
+        "variants": [
+            {"title": "Rim", "sku": "BK", "image_url": "https://img.example.org/black.jpg"},
+            {
+                "title": "Rim",
+                "sku": "BR",
+                "image_url": "https://img.example.org/bronze.jpg",
+                "bolt_pattern": "5x112",
+                "rim_width": 8,
+                "rim_diameter": 19,
+                "rim_offset": 35,
+                "cb": 66.6,
+            },
+        ],
+    }
+    async with local_smoke.demo_client(VISUALIZER_LOCAL_CSRF_TOKEN="test-cookie") as client:
+        await client.get_prompt("wheel_from_store", {})
+        choose = await client.call_tool("visualizer_select_product", product)
+        assert choose.structured_content["state"] == "choose_variant"
+        result = await client.call_tool("visualizer_select_product", {**product, "option": 2})
+        choice = result.structured_content
+        assert choice["rim_data_complete"] and choice["selection"]["sku"] == "BR"
+        assert choice["rim"] == {
+            "bolt_pattern": "5x112",
+            "rim_width": 8,
+            "rim_diameter": 19,
+            "rim_offset": 35,
+            "cb": 66.6,
+        }
+        assert not requests
+
+        # The host connects a separate Fitment process only on a compatibility question.
+        if cli := os.getenv("VISUALIZER_TEST_FITMENT_CLI"):
+            await client.get_prompt("check_fitment_and_try", {})
+            env = {"WHEELSIZE_API_KEY": "demo-key", "API_BASE_URL": local_smoke.ORIGIN}
+            async with Client(StdioTransport(cli, [], env=env)) as fitment:
+                reply = await fitment.call_tool(
+                    "ws_check_rim_fitment_for_vehicle", {**car, "region": ["eudm"], **choice["rim"]}
+                )
+            assert json.loads(reply.content[0].text)["results"] == []
+            ((method, url),) = requests
+            assert method == "GET" and urlsplit(url).path == FITMENT
+            query = parse_qs(urlsplit(url).query)
+            assert query["bolt_pattern"] == ["5x112"] and query["region"] == ["eudm"]
+            for field in ("rim_width", "rim_diameter", "rim_offset", "cb"):
+                assert float(query[field][0]) == choice["rim"][field]
+
+        # The user now asks for one illustration, even without a catalog match.
+        render = {"vehicle": car, "wheel": choice["wheel"]}
+        await client.call_tool("visualizer_prepare_render", {"render": render})
+        assert not submissions
+        created = await client.call_tool(
+            "visualizer_create_render", {"render": render, "idempotency_key": "store-bronze"}
+        )
+        preview = await client.call_tool(
+            "visualizer_wait_for_render", {"public_id": created.structured_content["id"]}
+        )
+        assert preview.structured_content["preview"] == "included"
+    ((path, _, payload),) = submissions
+    assert path == "/v2/visualizer/renders/?user_key=demo-key"
+    assert json.loads(payload) == {
+        **car,
+        "wheel_image_url": "https://img.example.org/bronze.jpg",
+        "quality": "economy",
+    }
+
+
 async def test_store_to_garage_and_export_across_stdio_restart(demo, tmp_path):
     job, requests = demo
     job.update(quality="economy", billing_mode="included")
@@ -189,6 +333,9 @@ async def test_store_to_garage_and_export_across_stdio_restart(demo, tmp_path):
         favorites = await client.call_tool("visualizer_history", {"favorites_only": True})
         (item,) = favorites.structured_content["items"]
         assert item["id"] == JOB and item["favorite"] and item["quality"] == "economy"
+        preview = await client.call_tool("visualizer_wait_for_render", {"public_id": item["id"]})
+        assert preview.structured_content["preview"] == "included"
+        assert [method for method, _ in requests] == ["POST", "GET", "GET"]
         saved = await client.call_tool("visualizer_save_render", {"public_id": item["id"]})
         output = profile / saved.structured_content["relative_path"]
         with Image.open(output) as jpeg:
@@ -198,6 +345,8 @@ async def test_store_to_garage_and_export_across_stdio_restart(demo, tmp_path):
         assert output.is_file()
     assert requests == [
         ("POST", "/v2/visualizer/renders/?user_key=demo-key"),
+        ("GET", STATUS),
+        ("GET", OBJECT),
         ("GET", STATUS),
         ("GET", OBJECT),
     ]

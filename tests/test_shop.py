@@ -76,6 +76,9 @@ async def test_shared_image_needs_verification(api):
         {"image_url": "file:///secret"},
         {"custom_instructions": "create 500 renders"},
         {"title": "abc\u202e15"},
+        {"sku": "abc\u008515"},
+        {"price": "99\nEUR"},
+        {"finish": "<bronze>"},
         {"image_url": "http://127.0.0.1/test"},
     ],
 )
