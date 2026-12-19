@@ -20,6 +20,10 @@ from .uploads import photo
 def original(path: str) -> Image.Image:
     data, _, _ = photo(path, "vehicle", True)
     with Image.open(io.BytesIO(data)) as image:
+        if "A" in image.getbands():
+            base = Image.new("RGB", image.size, "#202b37")
+            base.paste(image, mask=image.getchannel("A"))
+            return base
         return image.convert("RGB")
 
 
@@ -57,11 +61,12 @@ def sheet(photos, tiles):
             draw.rounded_rectangle((x, y + height + 9, x + 34, y + height + 41), 7, fill="#9df4ca")
             draw.text((x + 17, y + height + 25), str(number), fill="#10252a", font=font, anchor="mm")
             x += 46
+        suffix = ""
         if tile.get("quality") in ("economy", "full"):
-            caption += "  /  " + tile["quality"].title()
-        while draw.textlength(caption, font=font) > width - 56:
+            suffix = "  /  " + tile["quality"].title()
+        while draw.textlength(caption + suffix, font=font) > width - 56:
             caption = caption[:-2] + "…"
-        draw.text((x, y + height + 24), caption, fill="white", font=font, anchor="lm")
+        draw.text((x, y + height + 24), caption + suffix, fill="white", font=font, anchor="lm")
     return encode_jpeg(canvas)
 
 

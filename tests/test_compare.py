@@ -47,3 +47,11 @@ async def test_expired_comparison_reports_slot(api):
     with pytest.raises(ToolError, match="1.*expired"):
         await server.call_tool(COMPARE, {"public_ids": [JOB, OTHER]})
     assert len(api.requests) == 1
+
+
+async def test_transparent_original_uses_same_background(api, monkeypatch, tmp_path):
+    monkeypatch.setenv("VISUALIZER_IMAGE_DIR", str(tmp_path))
+    Image.new("RGBA", (300, 200), (255, 0, 0, 0)).save(tmp_path / "original.png")
+    result = await api(respond).call_tool(COMPARE, {"public_ids": [JOB], "original_path": "original.png"})
+    with Image.open(BytesIO(base64.b64decode(result.content[1].data))) as sheet:
+        assert sheet.getpixel((390, 255))[0] < 50
