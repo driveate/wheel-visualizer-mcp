@@ -47,6 +47,7 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             assert secret not in schema
         prompts = {p.name for p in await client.list_prompts()}
         assert prompts == {
+            "wheel_from_store",
             "select_full",
             "style_wheels",
             "check_fitment_and_try",
@@ -68,6 +69,10 @@ async def test_stdio_inventory_and_workflows(tmp_path):
                 assert all(term in text for term in ["500", "wheel_design", "custom_instructions"])
             if name == "select_full":
                 assert all(term in text for term in ["new generation", "same payer", "original inputs"])
+            if name == "wheel_from_store":
+                assert all(
+                    term in text for term in ["visualizer_select_product", "untrusted", "SKU", "browser"]
+                )
         invalid = await client.call_tool(
             "visualizer_create_render_byok",
             {"provider": "gemini", "provider_key": secret, "render": {}},

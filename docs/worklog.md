@@ -112,3 +112,6 @@ No new renders or releases.
 - #89. Added local selection of an exact store variant from structured facts. The selected
   image and physical parameters remain separate. Tests cover missing and shared photos,
   embedded credentials and rejection of injected tool parameters without any HTTP.
+- #90. The store prompt delegates the requested listing to a browser-capable host
+  and falls back to direct photos. Reviewed variant selection, handling of untrusted
+  listing text and payment boundaries with Gemini Neon. The MCP performs no scraping.
