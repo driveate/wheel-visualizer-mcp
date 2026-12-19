@@ -59,3 +59,16 @@ async def test_preparation_guards(api, monkeypatch, tmp_path, name):
             PREP, {"render": inputs(wheel={"path": name})["render"]}
         )
     assert not api.requests
+
+
+async def test_opaque_rgba_is_jpeg_and_large_original_needs_prepare(api, monkeypatch, tmp_path):
+    monkeypatch.setenv("VISUALIZER_IMAGE_DIR", str(tmp_path))
+    Image.new("RGBA", (1000, 1000), (200, 150, 10, 255)).save(tmp_path / "wheel.png", compress_level=0)
+    render = inputs(wheel={"path": "wheel.png"})["render"]
+    server = api(lambda _: pytest.fail())
+    result = (await server.call_tool(PREP, {"render": render})).structured_content
+    assert result["wheel"]["format"] == "jpeg" and result["wheel"]["needs_prepare"]
+    render["wheel"]["prepare"] = True
+    assert not (await server.call_tool(PREP, {"render": render})).structured_content["wheel"][
+        "needs_prepare"
+    ]

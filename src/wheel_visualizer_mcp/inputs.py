@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, field_validator, model_validator
 
-from .uploads import photo, upload
+from .uploads import MAX_BYTES, photo, upload
 
 JOB_ID_PATTERN = r"^[A-Za-z0-9_-]{22}$"
 Slug = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,100}$")]
@@ -95,7 +95,11 @@ class Render(Input):
         for kind, source in (("wheel", self.wheel), ("vehicle", self.vehicle)):
             if isinstance(source, LocalPhoto):
                 _, _, info = photo(source.path, kind, True)
-                report[kind] = {**info, "prepare_on_create": source.prepare}
+                report[kind] = {
+                    **info,
+                    "prepare_on_create": source.prepare,
+                    "needs_prepare": not source.prepare and info["original_bytes"] > MAX_BYTES,
+                }
             elif isinstance(source, PhotoURL):
                 report[kind] = {"source": "url", "downloaded": False}
             else:

@@ -15,7 +15,7 @@ FORMATS = {"PNG": "png", "JPEG": "jpeg", "WEBP": "webp"}
 
 
 def _read(root: Path, path: Path, limit: int) -> bytes:
-    if path.is_absolute() or ".." in path.parts or not path.name:
+    if path.anchor or ".." in path.parts or not path.name:
         raise ValueError
     if os.open not in os.supports_dir_fd:
         target = (root / path).resolve(strict=True)
@@ -42,17 +42,20 @@ def _read(root: Path, path: Path, limit: int) -> bytes:
 
 
 def _optimize(image: Image.Image) -> tuple[bytes, str]:
-    if getattr(image, "is_animated", False):
-        raise ToolError("Choose a still image instead of an animation.")
     ImageOps.exif_transpose(image, in_place=True)
     alpha = "A" in image.getbands() or "transparency" in image.info
     image = image.convert("RGBA" if alpha else "RGB")
+    if alpha and image.getchannel("A").getextrema()[0] == 255:
+        image = image.convert("RGB")
+        alpha = False
     image.info.clear()
+    image.thumbnail((2048, 2048), Image.Resampling.LANCZOS)
     fmt = "png" if alpha else "jpeg"
     for edge in (2048, 1600, 1280, 960, 720):
-        image.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+        resized = image.copy()
+        resized.thumbnail((edge, edge), Image.Resampling.LANCZOS)
         output = io.BytesIO()
-        image.save(output, format=fmt, quality=88)
+        resized.save(output, format=fmt, quality=88)
         if output.tell() <= MAX_BYTES:
             return output.getvalue(), fmt
     raise ToolError("Choose a smaller photo.")
@@ -70,6 +73,8 @@ def photo(path: str, kind: str, prepare: bool) -> tuple[bytes, str, dict]:
         with Image.open(io.BytesIO(data), formats=list(FORMATS)) as image:
             if image.width * image.height > MAX_PIXELS:
                 raise ValueError
+            if getattr(image, "is_animated", False):
+                raise ToolError("Choose a still image instead of an animation.")
             fmt = FORMATS[image.format]
             info = {"source": "local", "original_bytes": len(data), "original_size": list(image.size)}
             if prepare:
