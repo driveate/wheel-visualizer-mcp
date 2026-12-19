@@ -1,0 +1,122 @@
+"""Exercise the local acceptance script through stdio and a loopback demo."""
+
+import asyncio
+import io
+import json
+import sys
+from http.client import parse_headers
+
+import local_smoke
+import pytest
+from conftest import JOB
+from PIL import Image
+
+OBJECT = "/v2/visualizer/objects/c2lnbmVkLXRva2VuXw==.0123abcdef/"
+STATUS = f"/v2/visualizer/renders/{JOB}/?user_key=demo-key"
+BOOTSTRAP = "/v2/visualizer/openapi/"
+
+
+@pytest.fixture
+async def demo(monkeypatch):
+    job = {
+        "id": JOB,
+        "status": "succeeded",
+        "availability": "available",
+        "image_url": OBJECT,
+        "billing_mode": "byok",
+        "quality": "full",
+    }
+    requests = []
+    jpeg = io.BytesIO()
+    Image.new("RGB", (12, 8)).save(jpeg, "JPEG")
+
+    async def handle(reader, writer):
+        method, path, _ = (await reader.readline()).decode().split()
+        headers = parse_headers(io.BytesIO(await reader.readuntil(b"\r\n\r\n")))
+        requests.append((method, path))
+        status, extra = "200 OK", ""
+        if path == BOOTSTRAP:
+            extra = "Set-Cookie: csrftoken=test-cookie; Path=/\r\n"
+        if method == "POST":
+            await reader.readexactly(int(headers["Content-Length"]))
+            status = "202 Accepted"
+        body = jpeg.getvalue() if path == OBJECT else json.dumps({"data": job}).encode()
+        writer.write(
+            f"HTTP/1.1 {status}\r\n{extra}Connection: close\r\nContent-Length: {len(body)}\r\n\r\n".encode()
+            + body
+        )
+        await writer.drain()
+        writer.close()
+        await writer.wait_closed()
+
+    async with await asyncio.start_server(handle, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        monkeypatch.setattr(local_smoke, "ORIGIN", f"http://127.0.0.1:{port}")
+        monkeypatch.setattr(sys, "argv", ["local_smoke.py", "--job-id", JOB])
+        yield job, requests
+
+
+async def test_existing_job_downloads_signed_jpeg_without_creating_or_bootstrapping(demo, capfd):
+    _, requests = demo
+    await local_smoke.main()
+    assert requests == [("GET", STATUS), ("GET", OBJECT)]
+    output = capfd.readouterr()
+    assert "JPEG (12, 8)" in output.out
+    assert OBJECT not in output.out + output.err
+
+
+@pytest.mark.parametrize(
+    ("update", "reason"),
+    [
+        ({"availability": "expired"}, "expired"),
+        ({"status": "processing"}, "processing"),
+        ({"status": "failed"}, "failed"),
+        ({"image_url": "https://127.0.0.1:1/result.jpg"}, "local JPEG"),
+    ],
+)
+async def test_no_replacement_or_external_download(demo, update, reason):
+    job, requests = demo
+    job.update(update)
+    with pytest.raises(RuntimeError, match=reason):
+        await local_smoke.main()
+    assert requests == [("GET", STATUS)]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--images", ".", "--wheel", "rim.jpg"],
+        ["--accept-one-paid-render"],
+        ["--job-id", JOB, "--byok", "openai"],
+        ["--job-id", JOB, "--images", ".", "--wheel", "rim.jpg", "--accept-one-paid-render"],
+    ],
+)
+async def test_reject_ambiguous_or_incomplete_payment_options(demo, monkeypatch, args):
+    _, requests = demo
+    monkeypatch.setattr(sys, "argv", ["local_smoke.py", *args])
+    with pytest.raises(SystemExit) as exc:
+        await local_smoke.main()
+    assert exc.value.code == 2
+    assert not requests
+
+
+@pytest.mark.parametrize("billing", ["included", "byok"])
+async def test_explicit_creation_still_sends_one_post_to_demo(demo, monkeypatch, tmp_path, billing):
+    job, requests = demo
+    job.update(quality="economy", billing_mode=billing)
+    Image.new("RGB", (12, 8)).save(tmp_path / "rim.jpg")
+    args = ["local_smoke.py", "--accept-one-paid-render", "--images", str(tmp_path), "--wheel", "rim.jpg"]
+    route = "/v2/visualizer/renders/"
+    if billing == "byok":
+        args.extend(["--byok", "openai"])
+        monkeypatch.setenv("VISUALIZER_OPENAI_API_KEY", "fake-test-only")
+        route = "/v2/visualizer/byok/renders/"
+    monkeypatch.setattr(sys, "argv", args)
+    monkeypatch.setattr(local_smoke, "POLL_SECONDS", 0)
+    await local_smoke.main()
+    assert requests == [
+        ("GET", BOOTSTRAP),
+        ("POST", route + "?user_key=demo-key"),
+        ("GET", STATUS),
+        ("GET", OBJECT),
+    ]

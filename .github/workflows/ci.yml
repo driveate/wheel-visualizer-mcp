@@ -16,8 +16,10 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: uv sync --frozen --dev
+      - run: uv sync --locked --dev
       - run: uv run --frozen ruff check .
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen pytest -q
       - run: uv build
+      - name: Verify archives and run stdio against a clean wheel installation
+        run: uv run --frozen python scripts/check_dist.py

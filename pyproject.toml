@@ -20,7 +20,12 @@ Repository = "https://github.com/driveate/wheel-visualizer-mcp"
 wheel-visualizer-mcp = "wheel_visualizer_mcp.server:main"
 
 [dependency-groups]
-dev = ["pytest>=9,<10", "pytest-asyncio>=1.4,<2", "ruff>=0.16.6"]
+dev = [
+    "jsonschema>=4,<5",
+    "pytest>=9,<10",
+    "pytest-asyncio>=1.4,<2",
+    "ruff>=0.16.6",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -35,5 +40,6 @@ select = ["E", "F", "I", "W"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+pythonpath = ["scripts"]
 testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"

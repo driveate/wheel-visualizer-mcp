@@ -46,3 +46,17 @@ base64url padding and the final slash in signed object paths. A realistic
 fixture reproduced the failure before the fix. Rebuilt, reinstalled outside
 the checkout and confirmed tool and prompt discovery, then downloaded and
 decoded both original JPEGs using refreshed links without new generation.
+
+## Retrospective follow-up · 2026-12-19
+
+The [verification commands](../README.md#verification) now check Registry
+metadata and both distributions. CI installs the built wheel in a separate
+environment and reruns the stdio and local demo tests using a loopback
+fixture. The signed JPEG test failed against the old client from e5db201
+and passed with the fix. On Python 3.12 and 3.13, all 79 tests passed
+locally, including the 12 tests repeated against each clean installation.
+
+The local demo script accepts `--job-id` for one status lookup and an
+optional JPEG download. Both original results decoded at 1536 × 1024.
+Only the loopback fixture received creation requests during this follow-up.
+No new renders or releases.

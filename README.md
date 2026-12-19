@@ -120,21 +120,39 @@ the service default. The two billing modes never switch automatically.
 ## Verification
 
 ```sh
-uv sync --frozen --dev
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest -q
+uv sync --locked --dev
+uv run --frozen ruff check .
+uv run --frozen ruff format --check .
+uv run --frozen pytest -q
 uv build
+uv run --frozen python scripts/check_dist.py
 ```
 
-Tests use a mock API and a real stdio subprocess. The paid local check is
-separate. With the Wheel Visualizer Docker demo on loopback port 8099 and
-an active provider budget, run the following only if one new Economy job
-is authorized. Omitting `--vehicle` selects a catalog Audi Q8. Add
+Tests use a mock API and a real stdio subprocess. They validate the manifests
+against the project and the [pinned Registry schema](tests/registry/server.schema.json).
+When updating `server.json` to a new schema, refresh the fixture from its
+`$schema` URL and check the accompanying license. The distribution check
+inspects both archives, installs the wheel in a temporary environment and
+tests discovery and JPEG retrieval outside the checkout. Dependency installation
+can use the package index. Neither check requires credentials or a running demo.
+
+### Local Docker demo
+
+With the demo on loopback port 8099, recheck an existing job by its public ID.
+This reads status once and downloads and decodes the JPEG if available.
+It sends no POST and needs no photos or provider key. For a pending job, run
+the same command again later. An expired result cannot be downloaded.
+
+```sh
+uv run --frozen python scripts/local_smoke.py --job-id=YOUR_PUBLIC_ID
+```
+
+With an active provider budget, run the following only if one **new paid**
+Economy job is authorized. Omitting `--vehicle` selects a catalog Audi Q8. Add
 `--byok openai` or `--byok gemini` only to bill that provider account.
 
 ```sh
-uv run python scripts/local_smoke.py --images /path/to/approved-photos \
+uv run --frozen python scripts/local_smoke.py --images /path/to/approved-photos \
   --wheel rim.webp --vehicle car.jpg --accept-one-paid-render
 ```
 

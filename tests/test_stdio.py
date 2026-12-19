@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from pathlib import Path
 
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport
@@ -15,6 +16,8 @@ async def test_stdio_inventory_and_workflows(tmp_path):
         StdioTransport(shutil.which("wheel-visualizer-mcp"), [], env=env, log_file=log)
     ) as client:
         tools = {t.name: t for t in await client.list_tools()}
+        manifest = json.loads((Path(__file__).resolve().parents[1] / "manifest.json").read_text())
+        assert len(tools) == manifest["tools_count"]
         assert set(tools) == {
             "visualizer_create_render",
             "visualizer_create_render_byok",
