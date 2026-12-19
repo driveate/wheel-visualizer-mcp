@@ -89,3 +89,4 @@ No new renders or releases.
 [Spec #80](specs/guided-choices.md) · [Tracker](https://github.com/driveate/ws-wheel-visualizer/issues/80)
 - #81. Added the optional Fitment handoff, exact trim matching, an undocumented-result
   path and an illustration-only path. Tested discovery and prompt text through stdio.
+- #82. Added editable styling guidance with rejection recovery and a 500-character limit.

@@ -46,3 +46,19 @@ def register_prompts(mcp: FastMCP):
     def check_fitment_and_try() -> str:
         """Check documented rim fitment and optionally try the chosen wheel."""
         return FITMENT + WORKFLOW
+
+    @mcp.prompt()
+    def style_wheels() -> str:
+        """Adjust finish, apparent size, suspension, stance or background in the user's language."""
+        return (
+            "Start with the selected design. Preserve the spokes, hub and original finish unless "
+            "a different finish was requested. Offer editable examples such as satin bronze, a larger "
+            "apparent rim, sidewalls flush with both arches, a slight drop, or a night street. "
+            "Keep free text in the user's language. Merge changes into custom_instructions, up to 500 "
+            "characters. Resolve conflicts with the user and show the final text. Color of the car and "
+            "camera angle are separate catalog options. For a photo, request a different source view. "
+            "Never infer actual ET, clearances, product availability or a precise size from pixels. "
+            "On wheel_design rejection preserve geometry or request another wheel photo. On "
+            "vehicle_change request another car input. Remove requested lettering on text_or_logo. "
+            "Each alternative is a separate generation. " + WORKFLOW
+        )

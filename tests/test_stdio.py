@@ -34,7 +34,7 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             assert "api_key" not in schema.lower()
             assert secret not in schema
         prompts = {p.name for p in await client.list_prompts()}
-        assert prompts == {"check_fitment_and_try", "wheel_try_on", "compare_wheels"}
+        assert prompts == {"style_wheels", "check_fitment_and_try", "wheel_try_on", "compare_wheels"}
         for name in prompts:
             prompt = await client.get_prompt(name, {})
             text = prompt.messages[0].content.text
@@ -44,6 +44,8 @@ async def test_stdio_inventory_and_workflows(tmp_path):
                     term in text
                     for term in ["ws_check_rim_fitment_for_vehicle", "rim_diameter", "undocumented"]
                 )
+            if name == "style_wheels":
+                assert all(term in text for term in ["500", "wheel_design", "custom_instructions"])
         invalid = await client.call_tool(
             "visualizer_create_render_byok",
             {"provider": "gemini", "provider_key": secret, "render": {}},
