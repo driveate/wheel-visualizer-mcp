@@ -105,3 +105,10 @@ No new renders or releases.
   renaming and removal, missing photos and use of a saved vehicle in the creation tool.
   Neon's review exposed a nested directory failure, empty database and write-on-miss cases.
   Added regression coverage and fixed the directory and connection handling.
+
+## 0.4 · Shopping from a product page
+
+[Spec #88](specs/store-links.md) · [Tracker](https://github.com/driveate/ws-wheel-visualizer/issues/88)
+- #89. Added local selection of an exact store variant from structured facts. The selected
+  image and physical parameters remain separate. Tests cover missing and shared photos,
+  embedded credentials and rejection of injected tool parameters without any HTTP.

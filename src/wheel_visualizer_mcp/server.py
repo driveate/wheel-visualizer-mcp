@@ -18,6 +18,7 @@ from .inputs import JOB_ID_PATTERN, Attempt, Render
 from .library import Library, register_export, register_history
 from .prompts import register_prompts
 from .results import wait_result
+from .shop import register_shop
 
 PAID = {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}
 
@@ -126,6 +127,7 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
     register_garage(mcp, library)
     register_comparison(mcp, api)
 
+    register_shop(mcp, api)
     register_prompts(mcp)
 
     @mcp.resource("config://status")
