@@ -8,7 +8,7 @@ are illustrations. Use Wheel Fitment separately to check compatibility.
 ## Run from a checkout
 
 Requires Python 3.12+, uv and an application with Visualizer access. This
-checkout builds version 0.2.0. The registry files describe a future release.
+checkout builds version 0.3.0. The registry files describe a future release.
 
 ```sh
 uv sync --frozen
@@ -37,6 +37,7 @@ host starts without your shell environment, configure them there explicitly.
 | `VISUALIZER_OPENAI_API_KEY` | Optional. Sent only for explicit OpenAI BYOK creation. |
 | `VISUALIZER_GEMINI_API_KEY` | Optional. Sent only for explicit Gemini BYOK creation. |
 | `VISUALIZER_IMAGE_DIR` | Optional absolute path to a dedicated folder of approved photos. Without it local upload is disabled. |
+| `VISUALIZER_DATA_DIR` | Optional absolute path to a private library for one local user. Leave unset to disable persistence. |
 | `VISUALIZER_API_BASE_URL` | Trusted API origin. Defaults to `https://api.wheel-size.com`. Override only for testing. |
 
 The `config://status` resource reports configuration presence without
@@ -156,6 +157,30 @@ or submits a render. Use only the number of attempts the user requested.
 | `check_fitment_and_try` | “Check these rims for my trim, then show me one Economy preview.” The optional Fitment server checks exact specs. |
 | `style_wheels` | “Keep these spokes, try satin bronze and show a flush stance.” Styling uses editable text in any language, up to 500 characters. |
 | `select_full` | “Make option 2 in Full.” A new generation uses another request and may change details. Keep the original inputs and payer. An ID alone cannot recover the inputs. |
+
+## Local history and garage
+
+Choose a private directory separate from the upload folder for `VISUALIZER_DATA_DIR`.
+Anyone who can invoke this server can access this local library. Its SQLite database
+is unencrypted. Use a separate directory per user. Changing the application key
+or API origin selects a different library. No cloud sync is used.
+
+- With the library enabled, acknowledged create calls record the job ID,
+  quality, payer and local insertion time. `visualizer_history` lists these
+  newest first. Filter by `favorites_only` or page with `offset` and `limit`.
+  Use `visualizer_update_history` with `public_id` and a short non-secret
+  `label` or `favorite` flag. Use `remove=true` alone to forget the record.
+- Ask `visualizer_save_render` to save an available JPEG by `public_id`.
+  It returns a path relative to the data directory. Existing files are
+  preserved. Removing a record leaves downloaded files and remote jobs intact.
+- Use `visualizer_update_garage` with `action=add`, a `name` and a catalog
+  `vehicle` or approved local photo reference. Use `rename` with `new_name`
+  or `remove` with the current name. `visualizer_garage` lists names or
+  returns a named vehicle for the next render. Photo files stay in the
+  upload folder. Changing a referenced file changes subsequent inputs.
+- Only public job IDs are retained from API responses. Links are refreshed on
+  demand. If a paid job returns a history warning, keep the ID and continue
+  with GET. Do not resubmit the job.
 
 ## Verification
 

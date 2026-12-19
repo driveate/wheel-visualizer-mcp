@@ -101,3 +101,7 @@ No new renders or releases.
   Confirmed persistence, removal and a post-acceptance disk error without resubmission.
   Only job identifiers, billing mode, quality, insertion time and user labels are tracked.
 - #86. Explicit export downloads an existing JPEG and publishes the verified file without replacement.
+- #87. Named garage records support catalog data or validated relative paths. Tested
+  renaming and removal, missing photos and use of a saved vehicle in the creation tool.
+  Neon's review exposed a nested directory failure, empty database and write-on-miss cases.
+  Added regression coverage and fixed the directory and connection handling.

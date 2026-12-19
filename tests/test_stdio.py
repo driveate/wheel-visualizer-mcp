@@ -26,11 +26,14 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             "visualizer_history",
             "visualizer_update_history",
             "visualizer_save_render",
+            "visualizer_garage",
+            "visualizer_update_garage",
             "visualizer_get_render",
             "visualizer_wait_for_render",
         }
         for name, tool in tools.items():
             readonly = name not in {
+                "visualizer_update_garage",
                 "visualizer_save_render",
                 "visualizer_update_history",
                 "visualizer_create_render",

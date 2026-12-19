@@ -45,7 +45,7 @@ class Library:
         if folder.is_symlink():
             raise ToolError("Choose a private data directory without symlinks.")
         if write:
-            self.root.mkdir(mode=0o700, exist_ok=True)
+            self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
             folder.mkdir(mode=0o700, exist_ok=True)
         return folder
 
@@ -56,12 +56,14 @@ class Library:
         return text
 
     @contextmanager
-    def connection(self, write=False):
+    def connection(self, write=False, existing=False):
         try:
-            path = self.folder(write) / "library.sqlite3"
+            path = self.folder(write and not existing) / "library.sqlite3"
             if path.is_symlink():
                 raise ToolError("The library file must not be a symlink.")
-            if not write and not path.exists():
+            if existing and not path.is_file():
+                raise ToolError("No matching local record.")
+            if not write and (not path.exists() or path.stat().st_size == 0):
                 yield None
                 return
             if write:
@@ -74,6 +76,9 @@ class Library:
                         id TEXT PRIMARY KEY, billing TEXT, quality TEXT,
                         label TEXT DEFAULT '', favorite INTEGER DEFAULT 0,
                         created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+                    db.execute(
+                        "CREATE TABLE IF NOT EXISTS garage(name TEXT PRIMARY KEY, vehicle TEXT NOT NULL)"
+                    )
                 yield db
         except (OSError, sqlite3.Error, ValueError):
             raise ToolError("Local library unavailable. Check the private data directory.") from None
@@ -127,7 +132,7 @@ def register_history(mcp: FastMCP, library: Library):
             raise ToolError("Choose removal alone, or change label and/or favorite.")
         if label is not None:
             label = library.safe_label(label)
-        with library.connection(write=True) as db:
+        with library.connection(write=True, existing=True) as db:
             if remove:
                 cursor = db.execute("DELETE FROM history WHERE id=?", (public_id,))
             else:

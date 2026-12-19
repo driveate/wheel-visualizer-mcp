@@ -2,12 +2,12 @@
   "name": "wheel-visualizer-mcp",
   "display_name": "Wheel Size Visualizer",
   "description": "Preview wheels on a car photo or a catalog vehicle. Each admitted create uses quota.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {"name": "WHEEL SIZE KZ LLP", "url": "https://wheel-size.com"},
   "repository": "https://github.com/driveate/wheel-visualizer-mcp",
   "categories": ["automotive", "e-commerce"],
   "transport": ["stdio"],
   "install": {"command": "uvx", "args": ["wheel-visualizer-mcp"]},
   "auth": {"type": "env", "env_var": "WHEELSIZE_API_KEY", "sign_up_url": "https://developer.wheel-size.com"},
-  "tools_count": 9
+  "tools_count": 11
 }

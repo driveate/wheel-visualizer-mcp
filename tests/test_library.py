@@ -12,8 +12,8 @@ def created(_):
     return httpx.Response(202, json={"data": {"id": JOB, "billing_mode": "included", "status": "queued"}})
 
 
-async def call(server, name, **kwargs):
-    return (await server.call_tool(name, kwargs)).structured_content
+async def call(server, tool_name, **kwargs):
+    return (await server.call_tool(tool_name, kwargs)).structured_content
 
 
 async def test_local_history_disabled(api):
@@ -93,3 +93,60 @@ async def test_expired_does_not_write(api, monkeypatch, tmp_path):
     with pytest.raises(ToolError, match="expired"):
         await call(server, SAVE, public_id=JOB)
     assert len(api.requests) == 1 and not list(tmp_path.rglob("*.jpg"))
+
+
+GARAGE = "visualizer_garage"
+CHANGE = "visualizer_update_garage"
+
+
+async def test_named_car_round_trip_to_create(api, tmp_path, monkeypatch):
+    from test_create import CAR
+
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(tmp_path))
+    server = api(created)
+    assert (await call(server, GARAGE))["vehicles"] == []
+    await call(server, CHANGE, action="add", name="Ауди", vehicle=CAR)
+    await call(server, CHANGE, action="rename", name="Ауди", new_name="Моя машина")
+    record = await call(api(created), GARAGE, name="Моя машина")
+    assert record["vehicle"] == CAR and not api.requests
+    await call(server, CREATE, **inputs(vehicle=record["vehicle"]))
+    await call(server, CHANGE, action="remove", name="Моя машина")
+    assert (await call(server, GARAGE))["vehicles"] == [] and len(api.requests) == 1
+
+
+async def test_garage_confines_photos_and_does_not_copy(api, tmp_path, monkeypatch):
+    from fastmcp.exceptions import ValidationError
+    from PIL import Image
+
+    images = tmp_path / "input"
+    images.mkdir()
+    Image.new("RGB", (90, 60)).save(images / "car.jpg")
+    data = tmp_path / "data"
+    monkeypatch.setenv("VISUALIZER_IMAGE_DIR", str(images))
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(data))
+    server = api(created)
+    for bad in ({"path": "../test.jpg"}, {"url": "https://example.org/photo.jpg"}):
+        with pytest.raises((ToolError, ValidationError)):
+            await call(server, CHANGE, action="add", name="Test", vehicle=bad)
+    await call(server, CHANGE, action="add", name="Test", vehicle={"path": "car.jpg"})
+    with pytest.raises(ToolError):
+        await call(server, CHANGE, action="add", name="Test", vehicle={"path": "car.jpg"})
+    assert not list(data.rglob("*.jpg"))
+    (images / "car.jpg").unlink()
+    with pytest.raises(ToolError):
+        await call(server, GARAGE, name="Test")
+    assert not api.requests
+
+
+async def test_history_recovery_and_no_files_for_missing_job(api, monkeypatch, tmp_path):
+    root = tmp_path / "profile" / "data"
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(root))
+    server = api(created)
+    with pytest.raises(ToolError):
+        await call(server, EDIT, public_id=JOB, favorite=True)
+    assert not root.exists()
+    result = await call(server, CREATE, **inputs())
+    assert "history_warning" not in result
+    (database,) = root.rglob("*.sqlite3")
+    database.write_bytes(b"")
+    assert (await call(server, HISTORY))["items"] == []
