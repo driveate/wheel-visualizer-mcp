@@ -57,7 +57,7 @@ class Library:
         self.root = Path(folder) if folder else None
 
     def folder(self, write=False):
-        if not self.root or not self.root.is_absolute() or self.root.is_symlink():
+        if not self.root or not self.root.is_absolute():
             raise ToolError("Set VISUALIZER_DATA_DIR to a dedicated absolute directory for this user.")
         if not self.api.key:
             raise ToolError("Set WHEELSIZE_API_KEY to select the application library.")
@@ -203,7 +203,13 @@ def register_export(mcp: FastMCP, library: Library):
         """
         folder = library.folder()
         target = folder / f"wheel-{public_id}.jpg"
-        if target.exists() or target.is_symlink():
+        try:
+            target.lstat()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            raise ToolError("Check the private data directory.") from None
+        else:
             raise ToolError("The JPEG already exists. Kept the existing file.")
         job = await library.api.get(public_id)
         if job.get("availability") == "expired":

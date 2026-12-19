@@ -219,3 +219,27 @@ async def test_external_database_links_never_touched(api, monkeypatch, tmp_path,
     with pytest.raises(ToolError):
         await call(server, EDIT, public_id=JOB, label="new")
     assert outside.read_bytes() == previous
+
+
+@pytest.mark.parametrize("inaccessible", ["parent", "scope"])
+async def test_losing_library_access_does_not_expose_paths_or_download(
+    api, monkeypatch, tmp_path, inaccessible
+):
+    import os
+
+    if os.name != "posix" or os.geteuid() == 0:
+        pytest.skip("Requires POSIX permissions for an unprivileged user")
+    root = tmp_path / "private" / "library"
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(root))
+    server = api(created)
+    await call(server, CREATE, **inputs())
+    folder = root.parent if inaccessible == "parent" else next(root.iterdir())
+    mode = folder.stat().st_mode
+    folder.chmod(0)
+    try:
+        with pytest.raises(ToolError, match="directory") as error:
+            await call(server, SAVE, public_id=JOB)
+        assert str(folder) not in str(error.value)
+        assert len(api.requests) == 1
+    finally:
+        folder.chmod(mode)
