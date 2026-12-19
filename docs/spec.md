@@ -1,8 +1,11 @@
-# Wheel Visualizer MCP 0.1
+# Wheel Visualizer MCP · Base contract
 
 A standalone Python 3.12+ FastMCP stdio server named wheel-visualizer-mcp.
 Use only the three public Wheel Size Visualizer v2 operations. No dependency
-on a Django checkout, Fitment MCP, TiresVote MCP, database or local worker.
+on a Django checkout, Fitment MCP, TiresVote MCP, database service or local worker.
+The original 0.1 journey still works without persistent storage. From 0.3 an
+operator may enable a [local SQLite library](specs/local-library.md) with
+`VISUALIZER_DATA_DIR`. See the [roadmap](roadmap.md) for extensions to this contract.
 
 ## Customer journey
 
@@ -28,8 +31,8 @@ on a Django checkout, Fitment MCP, TiresVote MCP, database or local worker.
    where present. Distinguish succeeded from available. No fitment verdicts.
 5. Include guided try-on and comparison prompts. Document setup, costs,
    independent use and optional cooperation with wheel-size-mcp.
-   As in TiresVote, config://status reports local key presence only and
-   whether an image directory is configured. It performs no API operation.
+   As in TiresVote, config://status reports key presence and enabled local
+   features without disclosing paths or credentials. It performs no API operation.
    Ship source and wheel builds with metadata. Publication is a separate step.
 
 ## Acceptance

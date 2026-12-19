@@ -3,6 +3,8 @@
 - For API calls, quota, uploads and BYOK, read [the contract](docs/spec.md).
   [ADR 0001](docs/adr/0001-independent-mcp.md) explains the boundary with Fitment.
   Service decisions and tickets live in [ws-wheel-visualizer #69](https://github.com/driveate/ws-wheel-visualizer/issues/69).
+- For the user journeys added in 0.2–0.4, see the [roadmap](docs/roadmap.md).
+  The [worklog](docs/worklog.md) links each feature spec to its parent issue.
 - For verification, start with the [README](README.md#verification) and
   [worklog](docs/worklog.md). Use `--job-id` to recheck an existing render.
   Creating a render requires authorization, including on the local demo.

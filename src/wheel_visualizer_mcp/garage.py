@@ -29,18 +29,24 @@ def register_garage(mcp: FastMCP, library: Library):
     @mcp.tool(annotations=LOCAL_READ)
     def visualizer_garage(name: Label | None = None) -> dict:
         """List saved car names or load one validated vehicle for render.vehicle. No API request."""
+        if name is not None:
+            name = library.safe_label(name)
         with library.connection() as db:
+            has_garage = (
+                db is not None
+                and db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='garage'"
+                ).fetchone()
+            )
             if name is None:
                 return {
                     "vehicles": []
-                    if not db
+                    if not has_garage
                     else [row[0] for row in db.execute("SELECT name FROM garage ORDER BY name")]
                 }
             row = (
-                db.execute(
-                    "SELECT vehicle FROM garage WHERE name=?", (library.safe_label(name),)
-                ).fetchone()
-                if db
+                db.execute("SELECT vehicle FROM garage WHERE name=?", (name,)).fetchone()
+                if has_garage
                 else None
             )
             if not row:

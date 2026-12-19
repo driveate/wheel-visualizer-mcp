@@ -150,3 +150,72 @@ async def test_history_recovery_and_no_files_for_missing_job(api, monkeypatch, t
     (database,) = root.rglob("*.sqlite3")
     database.write_bytes(b"")
     assert (await call(server, HISTORY))["items"] == []
+
+
+async def test_garage_name_normalized_before_any_lookup(api, monkeypatch, tmp_path):
+    from test_create import CAR
+
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(tmp_path))
+    server = api(created)
+    with pytest.raises(ToolError, match="URLs"):
+        await call(server, GARAGE, name="https://example.org")
+    await call(server, CHANGE, action="add", name="Test", vehicle=CAR)
+    assert (await call(server, GARAGE, name=" Test "))["name"] == "Test"
+    assert not api.requests
+
+
+async def test_reading_history_only_library_is_side_effect_free(api, monkeypatch, tmp_path):
+    import sqlite3
+    from contextlib import closing
+
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(tmp_path))
+    server = api(created)
+    await call(server, CREATE, **inputs())
+    (database,) = tmp_path.rglob("*.sqlite3")
+    with closing(sqlite3.connect(database)) as db, db:
+        db.execute("DROP TABLE garage")
+    previous = database.read_bytes()
+    assert await call(server, GARAGE) == {"vehicles": []}
+    assert database.read_bytes() == previous
+    assert (await call(server, HISTORY))["items"][0]["id"] == JOB
+
+
+async def test_export_rejects_file_as_library_before_download(api, monkeypatch, tmp_path):
+    root = tmp_path / "data"
+    root.write_text("keep")
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(root))
+    with pytest.raises(ToolError, match="directory"):
+        await call(api(created), SAVE, public_id=JOB)
+    assert not api.requests and root.read_text() == "keep"
+
+
+async def test_shared_writable_library_does_not_accept_data(api, monkeypatch, tmp_path):
+    import os
+
+    if os.name != "posix":
+        pytest.skip("POSIX permissions")
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(tmp_path))
+    tmp_path.chmod(0o777)
+    server = api(created)
+    with pytest.raises(ToolError, match="private"):
+        await call(server, HISTORY)
+    result = await call(server, CREATE, **inputs())
+    assert result["id"] == JOB and result["history_warning"]
+    assert len(api.requests) == 1 and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("link", ["symlink", "hardlink"])
+async def test_external_database_links_never_touched(api, monkeypatch, tmp_path, link):
+    monkeypatch.setenv("VISUALIZER_DATA_DIR", str(tmp_path / "data"))
+    server = api(created)
+    await call(server, CREATE, **inputs())
+    (database,) = tmp_path.rglob("*.sqlite3")
+    outside = database.rename(tmp_path / "keep.db")
+    previous = outside.read_bytes()
+    if link == "symlink":
+        database.symlink_to(outside)
+    else:
+        database.hardlink_to(outside)
+    with pytest.raises(ToolError):
+        await call(server, EDIT, public_id=JOB, label="new")
+    assert outside.read_bytes() == previous
