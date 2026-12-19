@@ -49,6 +49,18 @@ async def test_expired_comparison_reports_slot(api):
     assert len(api.requests) == 1
 
 
+async def test_unknown_comparison_reports_slot_without_echoing_upstream_body(api):
+    def response(req):
+        if OTHER in req.url.path:
+            return httpx.Response(404, text="private upstream message")
+        return respond(req)
+
+    with pytest.raises(ToolError, match="Option 2.*404") as error:
+        await api(response).call_tool(COMPARE, {"public_ids": [JOB, OTHER]})
+    assert "private" not in str(error.value)
+    assert [req.method for req in api.requests] == ["GET", "GET", "GET"]
+
+
 async def test_transparent_original_uses_same_background(api, monkeypatch, tmp_path):
     monkeypatch.setenv("VISUALIZER_IMAGE_DIR", str(tmp_path))
     Image.new("RGBA", (300, 200), (255, 0, 0, 0)).save(tmp_path / "original.png")

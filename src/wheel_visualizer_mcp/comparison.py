@@ -96,7 +96,10 @@ def register_comparison(mcp: FastMCP, api: Visualizer):
             photos.append(await asyncio.to_thread(original, original_path))
             tiles.append({"label": "Original"})
         for n, public_id in enumerate(public_ids, 1):
-            job = await api.get(public_id)
+            try:
+                job = await api.get(public_id)
+            except ToolError as error:
+                raise ToolError(f"Option {n}. {error}") from None
             if job["status"] != "succeeded" or job.get("availability") != "available":
                 state = job["status"] if job["status"] != "succeeded" else job.get("availability")
                 state = state if state in ("failed", "queued", "processing", "expired") else "unavailable"

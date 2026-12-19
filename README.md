@@ -70,7 +70,7 @@ across images than separately generated catalog vehicles.
 | `visualizer_create_render` | One included POST, billed to the Wheel Size plan. |
 | `visualizer_create_render_byok` | One BYOK POST. Your provider bills generation. Uses the BYOK quota. |
 | `visualizer_get_render` | One status GET with the original application key. No creation quota. |
-| `visualizer_wait_for_render` | Wait up to 30 seconds for an existing ID. Resume with the same ID. |
+| `visualizer_wait_for_render` | Wait for an existing ID. The default is 30 seconds. Resume with the same ID. |
 
 Pass the returned job ID as `public_id` to `visualizer_wait_for_render`.
 It checks every three seconds and reports changes to clients that support
@@ -78,7 +78,8 @@ progress. Use `timeout_seconds` between 1 and 120. If `timed_out` is true,
 continue with the same ID. A missing status means the first GET timed out.
 The tool returns a JPEG preview up to 1024 pixels and the temporary original
 link when available. Use `include_preview=false` for metadata only.
-If the preview fails, use the link privately. Only local service objects and
+The timeout includes the preview download. If time runs out after the job
+succeeds, use its link privately or ask for the same ID again. Only local service objects and
 signed S3 results can be fetched automatically, up to 12 MB and 25 megapixels.
 
 Save a unique, non-secret `idempotency_key` **before** starting each
@@ -150,7 +151,8 @@ across jobs. The server cannot verify this from a photo.
 ## Guided choices
 
 These MCP prompts guide the host agent. Reading a prompt never performs a search
-or submits a render. Use only the number of attempts the user requested.
+or submits a render. The host manages the number of attempts the user requested.
+Each call to a creation tool is a separate submission.
 
 | Prompt | Example request |
 |---|---|
@@ -195,6 +197,8 @@ Choose a private directory separate from the upload folder for `VISUALIZER_DATA_
 Anyone who can invoke this server can access this local library. Its SQLite database
 is unencrypted. Use a separate directory per user. Changing the application key
 or API origin selects a different library. No cloud sync is used.
+On POSIX systems, use a directory owned by the server user with no write
+access for other users. The MCP creates its own private subdirectory there.
 
 - With the library enabled, acknowledged create calls record the job ID,
   quality, payer and local insertion time. `visualizer_history` lists these

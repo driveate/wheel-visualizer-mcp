@@ -33,6 +33,8 @@ async def test_stdio_inventory_and_workflows(tmp_path):
             "visualizer_wait_for_render",
         }
         for name, tool in tools.items():
+            if name in {"visualizer_create_render", "visualizer_create_render_byok"}:
+                assert "visualizer_wait_for_render" in tool.description
             readonly = name not in {
                 "visualizer_update_garage",
                 "visualizer_save_render",
