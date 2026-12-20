@@ -1,6 +1,28 @@
-# Wheel Visualizer MCP · 2026-12-19
+# Wheel Visualizer MCP
 
-## 0.1 · Original release
+## 0.4.1 · First public release · 2026-12-20 UTC
+
+The [GitHub release](https://github.com/driveate/wheel-visualizer-mcp/releases/tag/v0.4.1)
+and [PyPI package](https://pypi.org/project/wheel-visualizer-mcp/0.4.1/) were built
+from a clean export of `89d7a5e`. Both downloaded wheels and both source archives
+matched the local build byte for byte. The release includes `SHA256SUMS.txt`.
+Use the tag to reproduce the published archives.
+
+- [CI](https://github.com/driveate/wheel-visualizer-mcp/actions/runs/50664787954)
+  passed on Python 3.12 and 3.13. Both local runs passed 157 tests each.
+  Each fresh wheel installation repeated 21 checks with the separate Fitment
+  CLI and a loopback API. No live renders were submitted.
+- A clean Python 3.12.12 environment installed 0.4.1 from PyPI with caching
+  disabled and passed all 21 installed checks. Both pinned and unpinned
+  `uvx` commands reported 0.4.1. The unpinned server exposed 12 tools,
+  6 prompts and `config://status` and selected the expected synthetic store SKU.
+- The [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.driveate%2Fwheel-visualizer-mcp/versions/0.4.1)
+  is active. The [manual workflow](https://github.com/driveate/wheel-visualizer-mcp/actions/runs/50665393431)
+  published the tagged manifest using GitHub OIDC after PyPI publication.
+  For future releases, run `gh workflow run publish-registry.yml --ref main -f version=X.Y.Z`
+  after the corresponding Git tag and PyPI files are available.
+
+## 0.1 · Original release · 2026-12-19
 
 Tracking issue driveate/ws-wheel-visualizer#69. The API contract and
 non-production examples were checked against the service code. Gemini
