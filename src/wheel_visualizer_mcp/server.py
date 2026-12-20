@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import logging
 import os
@@ -148,6 +149,12 @@ def create_server(*, transport: httpx.AsyncBaseTransport | None = None) -> FastM
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        prog="wheel-visualizer-mcp", description="Run Wheel Visualizer over stdio."
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {version(parser.prog)}")
+    parser.parse_args()
+
     # Do not expose response or redirect headers in verbose transport traces.
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     create_server().run(transport="stdio", show_banner=False)

@@ -3,6 +3,7 @@
 import json
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from fastmcp import Client
@@ -10,6 +11,19 @@ from fastmcp.client.transports import StdioTransport
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_cli_version():
+    result = subprocess.run(
+        ["wheel-visualizer-mcp", "--version"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+    )
+    expected = json.loads((ROOT / "manifest.json").read_text())["version"]
+    assert result.stdout.strip() == f"wheel-visualizer-mcp {expected}"
 
 
 async def test_client_validates_tool_schemas_and_readme_examples():

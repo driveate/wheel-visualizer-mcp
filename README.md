@@ -5,10 +5,39 @@ The server runs locally over stdio. Creating a preview sends the chosen
 photos or links to Wheel Size and may incur generation charges. Results
 are illustrations. Use Wheel Fitment separately to check compatibility.
 
-## Run from a checkout
+**[v0.4.1 on PyPI](https://pypi.org/project/wheel-visualizer-mcp/0.4.1/)** · [Release notes](https://github.com/driveate/wheel-visualizer-mcp/releases/tag/v0.4.1) · [Visualizer API](https://visualizer.wheel-size.com/v2/visualizer/openapi/)
 
-Requires Python 3.12+, uv and an application with Visualizer access. This
-checkout builds version 0.4.1. The registry files describe a future release.
+## Install from PyPI
+
+Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Check
+the installation without sending photos or using any API quota.
+
+```sh
+uvx wheel-visualizer-mcp --version
+```
+
+Add the server to your MCP client's configuration and set
+`WHEELSIZE_API_KEY` in the client's secret settings. Use a
+[Wheel Size application](https://developer.wheel-size.com) with Visualizer
+access. Enable per-call approval for both creation tools.
+
+```json
+{
+  "mcpServers": {
+    "wheel-visualizer": {
+      "command": "uvx",
+      "args": ["wheel-visualizer-mcp"]
+    }
+  }
+}
+```
+
+To pin this release, use `wheel-visualizer-mcp@0.4.1` in the argument list.
+Restart the client and open `config://status` to check your configuration.
+The server provides 12 tools and 6 prompts. You can start with two photos
+without installing any other MCP server.
+
+## Run from a checkout
 
 ```sh
 uv sync --frozen
@@ -30,6 +59,8 @@ host starts without your shell environment, configure them there explicitly.
   }
 }
 ```
+
+## Configuration
 
 | Environment variable | Use |
 |---|---|
