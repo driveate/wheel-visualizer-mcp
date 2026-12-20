@@ -1,0 +1,43 @@
+name: Publish to MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published PyPI version, for example 0.4.1
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'driveate/wheel-visualizer-mcp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the tagged manifest and PyPI release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$VERSION/server.json" -o server.json
+          jq -e --arg v "$VERSION" '
+            .name == "io.github.driveate/wheel-visualizer-mcp" and .version == $v and
+            (.packages | length) == 1 and .packages[0].registryType == "pypi" and
+            .packages[0].identifier == "wheel-visualizer-mcp" and .packages[0].version == $v
+          ' server.json
+          curl -fsSL "https://pypi.org/pypi/wheel-visualizer-mcp/$VERSION/json" |
+            jq -e --arg v "$VERSION" '.info.version == $v and any(.urls[]; .packagetype == "bdist_wheel" and (.yanked | not))'
+      - name: Install the pinned Registry publisher
+        run: |
+          curl -fsSL https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz -o publisher.tar.gz
+          echo "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821  publisher.tar.gz" | sha256sum --check
+          tar -xzf publisher.tar.gz mcp-publisher
+      - name: Publish with GitHub OIDC
+        run: |
+          ./mcp-publisher validate
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
